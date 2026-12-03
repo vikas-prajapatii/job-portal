@@ -1,7 +1,7 @@
 ﻿import { createSlice } from "@reduxjs/toolkit"
 import {
   fetchMyResumes, fetchResumeById,
-  createResume, updateResume, setDefaultResume, updateResumeSummary, deleteResume,
+  createResume, uploadResume, updateResume, setDefaultResume, updateResumeSummary, deleteResume,
   updatePersonalInfo,
   addWorkExperience, updateWorkExperience, deleteWorkExperience,
   addEducation,      updateEducation,      deleteEducation,
@@ -81,6 +81,16 @@ const resumeSlice = createSlice({
         if (payload.isDefault) s.resumes.forEach((r) => { if (r.id !== payload.id) r.isDefault = false })
       })
       .addCase(createResume.rejected,  (s, { payload }) => { s.isActionLoading = false; s.actionError = payload })
+
+    // uploadResume
+    builder
+      .addCase(uploadResume.pending,   (s) => { s.isActionLoading = true; s.actionError = null })
+      .addCase(uploadResume.fulfilled, (s, { payload }) => {
+        s.isActionLoading = false
+        s.resumes.unshift(payload)
+        if (payload.isDefault) s.resumes.forEach((r) => { if (r.id !== payload.id) r.isDefault = false })
+      })
+      .addCase(uploadResume.rejected,  (s, { payload }) => { s.isActionLoading = false; s.actionError = payload })
 
     // setDefaultResume
     builder

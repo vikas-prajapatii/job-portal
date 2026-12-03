@@ -1,5 +1,7 @@
 package com.noir.job.service.impl;
 
+import com.noir.job.common.domain.ResumeTemplate;
+import com.noir.job.common.domain.ResumeVisibility;
 import com.noir.job.common.exception.ResourceNotFoundException;
 import com.noir.job.dto.request.CreateResumeRequest;
 import com.noir.job.dto.request.UpdatePersonalInfoRequest;
@@ -13,14 +15,23 @@ import com.noir.job.service.ResumeService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.nio.file.Paths;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
 public class ResumeServiceImpl implements ResumeService {
 
+    private static final long MAX_FILE_SIZE_BYTES = 10L * 1024 * 1024;
+    private static final Set<String> ALLOWED_EXTENSIONS = Set.of("pdf", "doc", "docx");
+
     private final ResumeRepository resumeRepository;
+    private final UploadedResumeFileRepository uploadedResumeFileRepository;
     private final WorkExperienceRepository workExperienceRepository;
     private final EducationRepository educationRepository;
     private final ResumeSkillRepository skillRepository;
@@ -32,14 +43,7 @@ public class ResumeServiceImpl implements ResumeService {
     @Override
     @Transactional
     public ResumeResponse createResume(Long candidateId, CreateResumeRequest req) {
-        // If this should be default, clear any existing default
-        if (Boolean.TRUE.equals(req.getIsDefault())) {
-            resumeRepository.findByCandidateIdAndIsDefaultTrue(candidateId)
-                    .ifPresent(existing -> {
-                        existing.setIsDefault(false);
-                        resumeRepository.save(existing);
-                    });
-        }
+        clearDefaultIfRequested(candidateId, req.getIsDefault());
 
         Resume resume = Resume.builder()
                 .candidateId(candidateId)
@@ -51,6 +55,117 @@ public class ResumeServiceImpl implements ResumeService {
 
         resume = resumeRepository.save(resume);
         return buildFullResponse(resume);
+    }
+
+    @Override
+    @Transactional
+    public ResumeResponse uploadResume(Long candidateId, MultipartFile file, String title,
+                                       ResumeVisibility visibility, Boolean isDefault) {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("Please select a resume file to upload");
+        }
+        if (file.getSize() > MAX_FILE_SIZE_BYTES) {
+            throw new IllegalArgumentException("Resume file must not exceed 10 MB");
+        }
+
+        String rawName = file.getOriginalFilename();
+        String cleanFileName = (rawName != null && !rawName.isBlank())
+                ? Paths.get(rawName).getFileName().toString()
+                : "resume.pdf";
+        String ext = extractExtension(cleanFileName);
+        if (!ALLOWED_EXTENSIONS.contains(ext)) {
+            throw new IllegalArgumentException("Only PDF, DOC, and DOCX files are supported");
+        }
+
+        clearDefaultIfRequested(candidateId, isDefault);
+
+        String resolvedTitle = resolveTitle(title, cleanFileName);
+        ResumeVisibility resolvedVisibility = visibility != null ? visibility : ResumeVisibility.PRIVATE;
+
+        Resume resume = Resume.builder()
+                .candidateId(candidateId)
+                .title(resolvedTitle)
+                .template(ResumeTemplate.PROFESSIONAL)
+                .visibility(resolvedVisibility)
+                .isDefault(Boolean.TRUE.equals(isDefault))
+                .uploadedFileName(cleanFileName)
+                .completionScore(100)
+                .build();
+
+        resume = resumeRepository.save(resume);
+        resume.setUploadedFileUrl("/api/resumes/" + resume.getId() + "/file");
+        resume = resumeRepository.save(resume);
+
+        String contentType = (file.getContentType() != null && !file.getContentType().isBlank())
+                ? file.getContentType()
+                : resolveContentType(ext);
+
+        try {
+            UploadedResumeFile storedFile = UploadedResumeFile.builder()
+                    .resumeId(resume.getId())
+                    .fileName(cleanFileName)
+                    .contentType(contentType)
+                    .fileSize(file.getSize())
+                    .data(file.getBytes())
+                    .build();
+            uploadedResumeFileRepository.save(storedFile);
+        } catch (IOException ex) {
+            throw new IllegalStateException("Failed to read uploaded resume file", ex);
+        }
+
+        return buildFullResponse(resume);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public UploadedResumeFile getResumeFile(Long resumeId, Long requesterId) throws ResourceNotFoundException {
+        Resume resume = getResumeEntity(resumeId);
+        if (!Boolean.TRUE.equals(resume.getActive())) {
+            throw new ResourceNotFoundException("Resume not found with id: " + resumeId);
+        }
+        if (resume.getVisibility() == ResumeVisibility.PRIVATE) {
+            assertOwner(resume, requesterId);
+        }
+        return uploadedResumeFileRepository.findByResumeId(resumeId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Uploaded file not found for resume id: " + resumeId));
+    }
+
+    private void clearDefaultIfRequested(Long candidateId, Boolean isDefault) {
+        if (Boolean.TRUE.equals(isDefault)) {
+            resumeRepository.findByCandidateIdAndIsDefaultTrue(candidateId)
+                    .ifPresent(existing -> {
+                        existing.setIsDefault(false);
+                        resumeRepository.save(existing);
+                    });
+        }
+    }
+
+    private String extractExtension(String fileName) {
+        int dotIdx = fileName.lastIndexOf('.');
+        if (dotIdx < 0 || dotIdx == fileName.length() - 1) return "";
+        return fileName.substring(dotIdx + 1).toLowerCase(Locale.ROOT);
+    }
+
+    private String resolveTitle(String title, String cleanFileName) {
+        if (title != null && !title.isBlank()) {
+            String trimmed = title.trim();
+            return trimmed.length() > 150 ? trimmed.substring(0, 150) : trimmed;
+        }
+        int dotIdx = cleanFileName.lastIndexOf('.');
+        String base = dotIdx > 0 ? cleanFileName.substring(0, dotIdx) : cleanFileName;
+        String trimmed = base.trim();
+        if (trimmed.isEmpty()) return "Uploaded Resume";
+        return trimmed.length() > 150 ? trimmed.substring(0, 150) : trimmed;
+    }
+
+    private String resolveContentType(String ext) {
+        return switch (ext) {
+            case "pdf" -> "application/pdf";
+            case "doc" -> "application/msword";
+            case "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+            default -> "application/octet-stream";
+        };
     }
 
     @Override

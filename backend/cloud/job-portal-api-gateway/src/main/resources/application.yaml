@@ -1,5 +1,12 @@
+server:
+  port: 5000
+
 spring:
   application:
     name: job-portal-gateway
   config:
     import: optional:configserver:${SPRING_CONFIG_SERVER_URL:http://localhost:8888}
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB

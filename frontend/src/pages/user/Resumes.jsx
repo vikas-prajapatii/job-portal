@@ -8,11 +8,12 @@ import {
   AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { FileText, Plus, Star } from "lucide-react"
+import { FileText, Plus, Star, Upload } from "lucide-react"
 import { toast } from "sonner"
-import { fetchMyResumes, fetchResumeById, createResume, setDefaultResume, deleteResume } from "@/store/resume/resumeThunk"
+import { fetchMyResumes, fetchResumeById, createResume, uploadResume, setDefaultResume, deleteResume } from "@/store/resume/resumeThunk"
 import ResumeCard from "@/components/user/resumes/ResumeCard"
 import CreateResumeDialog from "@/components/user/resumes/CreateResumeDialog"
+import UploadResumeDialog from "@/components/user/resumes/UploadResumeDialog"
 import CareerFeedbackDialog from "@/components/user/resumes/CareerFeedbackDialog"
 import { TEMPLATES } from "@/components/user/resumes/ResumeTemplates"
 
@@ -21,6 +22,7 @@ export default function Resumes() {
   const { resumes, isLoading, isActionLoading, error } = useSelector((s) => s.resume)
 
   const [showCreate, setShowCreate]           = useState(false)
+  const [showUpload, setShowUpload]           = useState(false)
   const [deleteTarget, setDeleteTarget]       = useState(null)
   const [feedbackResume, setFeedbackResume]   = useState(null)
   const [showFeedback, setShowFeedback]       = useState(false)
@@ -33,6 +35,17 @@ export default function Resumes() {
       if (action.meta.requestStatus === "fulfilled") {
         toast.success("Resume created!")
         setShowCreate(false)
+      }
+    })
+  }
+
+  const handleUpload = (payload) => {
+    dispatch(uploadResume(payload)).then((action) => {
+      if (action.meta.requestStatus === "fulfilled") {
+        toast.success("Resume uploaded!")
+        setShowUpload(false)
+      } else {
+        toast.error(action.payload || "Failed to upload resume")
       }
     })
   }
@@ -80,10 +93,16 @@ export default function Resumes() {
               Create and manage multiple resume versions using our built-in templates
             </p>
           </div>
-          <Button onClick={() => setShowCreate(true)} className="bg-brand hover:bg-brand/90 shrink-0">
-            <Plus className="h-4 w-4 mr-1.5" />
-            New Resume
-          </Button>
+          <div className="flex items-center gap-2 shrink-0">
+            <Button variant="outline" onClick={() => setShowUpload(true)}>
+              <Upload className="h-4 w-4 mr-1.5" />
+              Upload Resume
+            </Button>
+            <Button onClick={() => setShowCreate(true)} className="bg-brand hover:bg-brand/90">
+              <Plus className="h-4 w-4 mr-1.5" />
+              New Resume
+            </Button>
+          </div>
         </div>
 
         {/* Default resume callout */}
@@ -136,10 +155,16 @@ export default function Resumes() {
             <p className="text-slate-500 text-sm mb-6 max-w-xs mx-auto">
               Create your first resume using one of our 5 professionally designed templates.
             </p>
-            <Button onClick={() => setShowCreate(true)} className="bg-brand hover:bg-brand/90">
-              <Plus className="h-4 w-4 mr-1.5" />
-              Create Your First Resume
-            </Button>
+            <div className="flex flex-wrap justify-center gap-3">
+              <Button variant="outline" onClick={() => setShowUpload(true)}>
+                <Upload className="h-4 w-4 mr-1.5" />
+                Upload Resume
+              </Button>
+              <Button onClick={() => setShowCreate(true)} className="bg-brand hover:bg-brand/90">
+                <Plus className="h-4 w-4 mr-1.5" />
+                Create Your First Resume
+              </Button>
+            </div>
           </div>
         )}
 
@@ -210,6 +235,13 @@ export default function Resumes() {
         open={showCreate}
         onClose={() => setShowCreate(false)}
         onSubmit={handleCreate}
+        isLoading={isActionLoading}
+      />
+
+      <UploadResumeDialog
+        open={showUpload}
+        onClose={() => setShowUpload(false)}
+        onSubmit={handleUpload}
         isLoading={isActionLoading}
       />
 

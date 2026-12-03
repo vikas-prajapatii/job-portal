@@ -2,7 +2,8 @@ import { CheckCircle2 } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 
 export default function ReviewSubmit({ resume, resumes, coverLetter, expectedSalary, availableFrom, job }) {
-  const selectedResumeTitle = resumes.find((r) => r.id.toString() === resume)?.title ?? `Resume #${resume}`
+  const selectedResumeObj = resumes.find((r) => r.id.toString() === resume)
+  const selectedResumeTitle = selectedResumeObj?.title ?? `Resume #${resume}`
 
   return (
     <div className="space-y-6">
@@ -44,7 +45,10 @@ export default function ReviewSubmit({ resume, resumes, coverLetter, expectedSal
         <CardContent className="p-6">
           <h3 className="font-semibold text-slate-900 mb-4">Resume</h3>
           <div className="p-4 bg-slate-50 rounded-lg">
-            <p className="text-sm text-slate-900">{selectedResumeTitle}</p>
+            <p className="text-sm font-medium text-slate-900">{selectedResumeTitle}</p>
+            {selectedResumeObj?.uploadedFileName && (
+              <p className="text-xs text-slate-500 mt-1">Uploaded file: {selectedResumeObj.uploadedFileName}</p>
+            )}
           </div>
         </CardContent>
       </Card>

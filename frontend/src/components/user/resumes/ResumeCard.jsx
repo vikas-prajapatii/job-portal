@@ -4,11 +4,12 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import {
-  Star, StarOff, Trash2, Eye, Pencil, CheckCircle2, Clock, AlertCircle, Sparkles, User,
+  Star, StarOff, Trash2, Eye, Pencil, CheckCircle2, Clock, AlertCircle, Sparkles, User, FileText,
 } from "lucide-react"
 import { TEMPLATES, TEMPLATE_BADGE_COLORS, TemplateProfessional } from "./ResumeTemplates"
 
 function computeCompletionScore(resume) {
+  if (resume.uploadedFileUrl || resume.uploadedFileName) return 100
   let score = 0
   const pi = resume.personalInfo ?? {}
   if (pi.firstName || pi.lastName) score += 10
@@ -34,18 +35,32 @@ function timeAgo(iso) {
 
 export default function ResumeCard({ resume, onSetDefault, onDelete, onFeedback, isActionLoading }) {
   const navigate = useNavigate()
+  const isUploaded = Boolean(resume.uploadedFileUrl || resume.uploadedFileName)
+  const fileExt = resume.uploadedFileName?.split(".").pop()?.toUpperCase() || "FILE"
   const tmpl = TEMPLATES.find((t) => t.value === resume.template)
   const PreviewComp = tmpl?.preview ?? TemplateProfessional
-  const badgeCls = TEMPLATE_BADGE_COLORS[resume.template] ?? "bg-slate-600 text-white"
+  const badgeCls = isUploaded ? "bg-indigo-600 text-white" : (TEMPLATE_BADGE_COLORS[resume.template] ?? "bg-slate-600 text-white")
   const completionScore = computeCompletionScore(resume)
 
   return (
     <Card className="border-slate-200 hover:shadow-md transition-shadow overflow-hidden">
-      {/* Mini template preview */}
+      {/* Mini template preview or uploaded file preview */}
       <div className="h-36 border-b border-slate-100 overflow-hidden bg-slate-50 relative">
-        <div className="absolute inset-0 scale-[0.92] origin-top-left" style={{ width: "109%", height: "109%" }}>
-          <PreviewComp />
-        </div>
+        {isUploaded ? (
+          <div className="h-full w-full flex flex-col items-center justify-center p-4 text-center bg-gradient-to-br from-indigo-50 to-slate-50">
+            <div className="h-12 w-12 rounded-xl bg-indigo-100 flex items-center justify-center mb-2">
+              <FileText className="h-6 w-6 text-indigo-600" />
+            </div>
+            <p className="text-xs font-medium text-slate-700 truncate max-w-full px-2">
+              {resume.uploadedFileName}
+            </p>
+            <p className="text-[11px] text-slate-400 mt-0.5">Uploaded {fileExt} Document</p>
+          </div>
+        ) : (
+          <div className="absolute inset-0 scale-[0.92] origin-top-left" style={{ width: "109%", height: "109%" }}>
+            <PreviewComp />
+          </div>
+        )}
         {resume.isDefault && (
           <div className="absolute top-2 right-2 bg-yellow-400 text-yellow-900 text-xs font-bold px-2 py-0.5 rounded-full flex items-center gap-1 shadow-sm">
             <Star className="h-3 w-3 fill-current" />
@@ -60,11 +75,13 @@ export default function ResumeCard({ resume, onSetDefault, onDelete, onFeedback,
           <div className="h-10 w-10 rounded-full border border-slate-200 bg-slate-100 overflow-hidden flex items-center justify-center shrink-0">
             {resume.personalInfo?.profileImage
               ? <img src={resume.personalInfo.profileImage} alt={resume.personalInfo?.firstName ?? "Profile"} className="h-full w-full object-cover" />
+              : isUploaded
+              ? <FileText className="h-5 w-5 text-indigo-500" />
               : <User className="h-5 w-5 text-slate-400" />}
           </div>
           <div className="flex-1 flex items-start justify-between gap-2 min-w-0">
             <h3 className="font-semibold text-slate-900 text-sm leading-tight line-clamp-2">{resume.title}</h3>
-            <Badge className={`${badgeCls} text-xs shrink-0`}>{tmpl?.label ?? resume.template}</Badge>
+            <Badge className={`${badgeCls} text-xs shrink-0`}>{isUploaded ? fileExt : (tmpl?.label ?? resume.template)}</Badge>
           </div>
         </div>
 

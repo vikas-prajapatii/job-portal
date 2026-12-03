@@ -24,6 +24,21 @@ export const createResume = createAsyncThunk("resume/create",
   }
 )
 
+export const uploadResume = createAsyncThunk("resume/upload",
+  async ({ file, title, visibility = "PRIVATE", isDefault = false }, { rejectWithValue }) => {
+    try {
+      const formData = new FormData()
+      formData.append("file", file)
+      if (title?.trim()) formData.append("title", title.trim())
+      formData.append("visibility", visibility)
+      formData.append("isDefault", String(Boolean(isDefault)))
+      return (await api.post("/api/resumes/upload", formData)).data
+    } catch (e) {
+      return rejectWithValue(e.response?.data?.message || "Failed to upload resume")
+    }
+  }
+)
+
 export const setDefaultResume = createAsyncThunk("resume/setDefault",
   async (resumeId, { rejectWithValue }) => {
     try { return (await api.patch(`/api/resumes/${resumeId}/set-default`)).data }
