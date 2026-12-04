@@ -52,23 +52,36 @@ public class GeminiClient {
 
     private <T> T callJson(String systemInstruction, String prompt, Class<T> responseType) {
         try {
+            int jsonMaxTokens = Math.max(props.getMaxOutputTokens(), 8192);
             GenerateContentConfig config = buildConfig(systemInstruction, 0.3f,
-                    props.getMaxOutputTokens(), true);
+                    jsonMaxTokens, true);
             GenerateContentResponse response = genAiClient.models.generateContent(
                     props.getModel(), prompt, config);
 
-            System.out.println("========== PROMPT ==========");
-            System.out.println(prompt);
-            System.out.println("========== GEMINI RESPONSE ==========");
-            System.out.println(response.text());
-            System.out.println("====================================");
-            return objectMapper.readValue(response.text(), responseType);
+            String raw = response.text();
+            String cleaned = cleanJsonResponse(raw);
+            return objectMapper.readValue(cleaned, responseType);
         } catch (AiServiceException e) {
             throw e;
         } catch (Exception e) {
             log.error("Failed to parse Gemini JSON response: {}", e.getMessage());
             throw new AiServiceException("AI returned invalid JSON. Please try again.");
         }
+    }
+
+    private String cleanJsonResponse(String raw) {
+        if (raw == null) return "";
+        String trimmed = raw.trim();
+        if (trimmed.startsWith("```")) {
+            int firstNewline = trimmed.indexOf('\n');
+            if (firstNewline != -1) {
+                trimmed = trimmed.substring(firstNewline + 1);
+            }
+            if (trimmed.endsWith("```")) {
+                trimmed = trimmed.substring(0, trimmed.length() - 3);
+            }
+        }
+        return trimmed.trim();
     }
 
     private GenerateContentConfig buildConfig(String systemInstruction,

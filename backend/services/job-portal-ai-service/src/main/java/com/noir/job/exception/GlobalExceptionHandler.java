@@ -8,6 +8,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -16,12 +17,27 @@ import java.util.Map;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    @ExceptionHandler(ResumeAnalysisException.class)
+    public ResponseEntity<ApiResponse<Object>> handleResumeAnalysisException(ResumeAnalysisException ex) {
+        log.warn("Resume analysis validation error: {}", ex.getMessage());
+        return ResponseEntity
+                .status(ex.getStatus())
+                .body(new ApiResponse<>(ex.getMessage(), false));
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiResponse<Object>> handleMaxUploadSize(MaxUploadSizeExceededException ex) {
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(new ApiResponse<>("Uploaded file exceeds the maximum allowed size of 10 MB", false));
+    }
+
     @ExceptionHandler(AiServiceException.class)
-    public ResponseEntity<ApiResponse> handleAiServiceException(AiServiceException ex) {
+    public ResponseEntity<ApiResponse<Object>> handleAiServiceException(AiServiceException ex) {
         log.error("AI Service error: {}", ex.getMessage());
         return ResponseEntity
                 .status(HttpStatus.SERVICE_UNAVAILABLE)
-                .body(new ApiResponse(ex.getMessage(), false));
+                .body(new ApiResponse<>(ex.getMessage(), false));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -37,10 +53,10 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ApiResponse> handleGeneral(Exception ex) {
+    public ResponseEntity<ApiResponse<Object>> handleGeneral(Exception ex) {
         log.error("Unexpected error: {}", ex.getMessage(), ex);
         return ResponseEntity
                 .status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(new ApiResponse("An unexpected error occurred", false));
+                .body(new ApiResponse<>("An unexpected error occurred: " + ex.getMessage(), false));
     }
 }

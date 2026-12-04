@@ -57,6 +57,27 @@ export const analyzeSkillsGap = createAsyncThunk(
   }
 )
 
+// POST /api/ai/application/skills-gap-file
+// FormData { file, jobTitle, experienceLevel?, jobDescription?, candidateSkills?, requiredSkills? }
+export const analyzeSkillsGapFromFile = createAsyncThunk(
+  "ai/analyzeSkillsGapFromFile",
+  async ({ file, jobTitle, experienceLevel, jobDescription, candidateSkills = [], requiredSkills = [] }, { rejectWithValue }) => {
+    try {
+      const formData = new FormData()
+      formData.append("file", file)
+      formData.append("jobTitle", jobTitle.trim())
+      if (experienceLevel?.trim()) formData.append("experienceLevel", experienceLevel.trim())
+      if (jobDescription?.trim()) formData.append("jobDescription", jobDescription.trim())
+      candidateSkills.forEach((s) => { if (s?.trim()) formData.append("candidateSkills", s.trim()) })
+      requiredSkills.forEach((s) => { if (s?.trim()) formData.append("requiredSkills", s.trim()) })
+      const { data } = await api.post("/api/ai/application/skills-gap-file", formData)
+      return data.data
+    } catch (err) {
+      return rejectWithValue(err.response?.data?.message || "Failed to analyze skills gap")
+    }
+  }
+)
+
 // POST /api/ai/application/summarize-notes
 // List<String> notes → ApiResponse<AiTextResponse>
 export const summarizeNotes = createAsyncThunk(
@@ -125,6 +146,53 @@ export const getResumeImprovements = createAsyncThunk(
       return data.data
     } catch (err) {
       return rejectWithValue(err.response?.data?.message || "Failed to get improvement suggestions")
+    }
+  }
+)
+
+// POST /api/ai/resume/generate-full
+// GenerateFullResumeRequest → ApiResponse<GeneratedFullResumeResponse>
+export const generateFullResume = createAsyncThunk(
+  "ai/generateFullResume",
+  async (payload, { rejectWithValue }) => {
+    try {
+      const { data } = await api.post("/api/ai/resume/generate-full", payload)
+      return data.data
+    } catch (err) {
+      return rejectWithValue(err.response?.data?.message || "Failed to generate resume with AI")
+    }
+  }
+)
+
+// POST /api/ai/resume/analyze-file
+// FormData { file, targetJobTitle? } → ApiResponse<ResumeAnalysisResponse>
+export const analyzeResumeFile = createAsyncThunk(
+  "ai/analyzeResumeFile",
+  async ({ file, targetJobTitle }, { rejectWithValue }) => {
+    try {
+      const formData = new FormData()
+      formData.append("file", file)
+      if (targetJobTitle?.trim()) {
+        formData.append("targetJobTitle", targetJobTitle.trim())
+      }
+      const { data } = await api.post("/api/ai/resume/analyze-file", formData)
+      return data.data
+    } catch (err) {
+      return rejectWithValue(err.response?.data?.message || "Failed to analyze resume file")
+    }
+  }
+)
+
+// POST /api/ai/resume/analyze
+// ResumeImprovementRequest { resumeContent, targetJobTitle? } → ApiResponse<ResumeAnalysisResponse>
+export const analyzeResumeText = createAsyncThunk(
+  "ai/analyzeResumeText",
+  async (payload, { rejectWithValue }) => {
+    try {
+      const { data } = await api.post("/api/ai/resume/analyze", payload)
+      return data.data
+    } catch (err) {
+      return rejectWithValue(err.response?.data?.message || "Failed to analyze resume")
     }
   }
 )
@@ -242,6 +310,37 @@ export const recommendJobTags = createAsyncThunk(
       return data.data
     } catch (err) {
       return rejectWithValue(err.response?.data?.message || "Failed to recommend tags")
+    }
+  }
+)
+
+// POST /api/ai/job/match-recommendations
+// JobRecommendationsRequest → ApiResponse<JobRecommendationsResponse>
+export const getJobMatchRecommendations = createAsyncThunk(
+  "ai/getJobMatchRecommendations",
+  async (payload, { rejectWithValue }) => {
+    try {
+      const { data } = await api.post("/api/ai/job/match-recommendations", payload)
+      return data.data
+    } catch (err) {
+      return rejectWithValue(err.response?.data?.message || "Failed to generate job recommendations")
+    }
+  }
+)
+
+// POST /api/ai/job/match-recommendations-file
+// FormData { file, payload } → ApiResponse<JobRecommendationsResponse>
+export const getJobMatchRecommendationsFromFile = createAsyncThunk(
+  "ai/getJobMatchRecommendationsFromFile",
+  async ({ file, payload }, { rejectWithValue }) => {
+    try {
+      const formData = new FormData()
+      formData.append("file", file)
+      formData.append("payload", JSON.stringify(payload))
+      const { data } = await api.post("/api/ai/job/match-recommendations-file", formData)
+      return data.data
+    } catch (err) {
+      return rejectWithValue(err.response?.data?.message || "Failed to generate job recommendations")
     }
   }
 )

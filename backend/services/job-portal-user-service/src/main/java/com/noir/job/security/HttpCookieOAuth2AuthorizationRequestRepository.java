@@ -5,15 +5,18 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.oauth2.client.web.AuthorizationRequestRepository;
 import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
+import org.springframework.stereotype.Component;
 import org.springframework.util.SerializationUtils;
 
 import java.util.Base64;
 import java.util.Optional;
 
+@Component
 public class HttpCookieOAuth2AuthorizationRequestRepository
         implements AuthorizationRequestRepository<OAuth2AuthorizationRequest> {
 
     public static final String OAUTH2_AUTHORIZATION_REQUEST_COOKIE_NAME = "oauth2_auth_request";
+    public static final String OAUTH2_ROLE_COOKIE_NAME = "oauth2_role";
     private static final int COOKIE_EXPIRE_SECONDS = 180;
 
     @Override
@@ -29,6 +32,7 @@ public class HttpCookieOAuth2AuthorizationRequestRepository
                                          HttpServletResponse response) {
         if (authorizationRequest == null) {
             deleteCookie(request, response, OAUTH2_AUTHORIZATION_REQUEST_COOKIE_NAME);
+            deleteCookie(request, response, OAUTH2_ROLE_COOKIE_NAME);
             return;
         }
 
@@ -38,6 +42,21 @@ public class HttpCookieOAuth2AuthorizationRequestRepository
         cookie.setHttpOnly(true);
         cookie.setMaxAge(COOKIE_EXPIRE_SECONDS);
         response.addCookie(cookie);
+
+        String requestedRole = request.getParameter("role");
+        if ("ROLE_EMPLOYER".equals(requestedRole) || "ROLE_JOB_SEEKER".equals(requestedRole)) {
+            Cookie roleCookie = new Cookie(OAUTH2_ROLE_COOKIE_NAME, requestedRole);
+            roleCookie.setPath("/");
+            roleCookie.setHttpOnly(true);
+            roleCookie.setMaxAge(COOKIE_EXPIRE_SECONDS);
+            response.addCookie(roleCookie);
+        }
+    }
+
+    public Optional<String> getAndClearRequestedRole(HttpServletRequest request, HttpServletResponse response) {
+        Optional<String> role = getCookie(request, OAUTH2_ROLE_COOKIE_NAME).map(Cookie::getValue);
+        deleteCookie(request, response, OAUTH2_ROLE_COOKIE_NAME);
+        return role;
     }
 
     @Override

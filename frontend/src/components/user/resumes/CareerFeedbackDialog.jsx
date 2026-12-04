@@ -1,4 +1,4 @@
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import { useDispatch, useSelector } from "react-redux"
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
@@ -12,60 +12,9 @@ import {
 } from "lucide-react"
 import { getCareerFeedback } from "@/store/ai/aiThunk"
 import { clearCareerFeedback } from "@/store/ai/aiSlice"
+import { resolveResumeText } from "@/utils/serializeResume"
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-
-/** Convert a resume object to a flat text block for the AI prompt */
-function serializeResume(resume) {
-  const lines = []
-
-  const pi = resume.personalInfo
-  if (pi) {
-    lines.push(`Name: ${pi.fullName || ""}`)
-    lines.push(`Email: ${pi.email || ""}`)
-    lines.push(`Phone: ${pi.phone || ""}`)
-    lines.push(`Location: ${pi.location || ""}`)
-    if (pi.linkedIn) lines.push(`LinkedIn: ${pi.linkedIn}`)
-    if (pi.github)   lines.push(`GitHub: ${pi.github}`)
-  }
-
-  if (resume.summary) lines.push(`\nSummary:\n${resume.summary}`)
-
-  if (resume.workExperiences?.length) {
-    lines.push("\nWork Experience:")
-    resume.workExperiences.forEach((w) => {
-      lines.push(`  - ${w.jobTitle} at ${w.companyName} (${w.startDate || "?"} – ${w.endDate || "Present"})`)
-      if (w.description) lines.push(`    ${w.description}`)
-    })
-  }
-
-  if (resume.educations?.length) {
-    lines.push("\nEducation:")
-    resume.educations.forEach((e) => {
-      lines.push(`  - ${e.degree || ""} in ${e.fieldOfStudy || ""} from ${e.institutionName || ""} (${e.startYear || ""} – ${e.endYear || ""})`)
-    })
-  }
-
-  if (resume.skills?.length) {
-    const skillNames = resume.skills.map((s) => (typeof s === "string" ? s : s.skillName || s.name || ""))
-    lines.push(`\nSkills: ${skillNames.filter(Boolean).join(", ")}`)
-  }
-
-  if (resume.certifications?.length) {
-    lines.push("\nCertifications:")
-    resume.certifications.forEach((c) => lines.push(`  - ${c.name} (${c.issuer || ""})`))
-  }
-
-  if (resume.projects?.length) {
-    lines.push("\nProjects:")
-    resume.projects.forEach((p) => {
-      lines.push(`  - ${p.title || p.name || ""}`)
-      if (p.description) lines.push(`    ${p.description}`)
-    })
-  }
-
-  return lines.join("\n")
-}
 
 const PRIORITY_COLOR = {
   HIGH:   "bg-red-100 text-red-700 border-red-200",
@@ -90,19 +39,44 @@ function strengthColor(score) {
 export default function CareerFeedbackDialog({ open, onClose, resume }) {
   const dispatch = useDispatch()
   const { careerFeedback, isGettingCareerFeedback, error } = useSelector((s) => s.ai)
+  const [extracting, setExtracting] = useState(false)
+  const [localError, setLocalError] = useState(null)
 
   // Trigger AI call when dialog opens
   useEffect(() => {
     if (!open || !resume) return
+    let cancelled = false
     dispatch(clearCareerFeedback())
-    const resumeContent = serializeResume(resume)
-    dispatch(getCareerFeedback({
-      resumeContent,
-      targetJobTitle: resume.targetJobTitle || null,
-    }))
+    setLocalError(null)
+    setExtracting(true)
+
+    resolveResumeText(resume)
+      .then((resumeContent) => {
+        if (cancelled) return
+        if (!resumeContent?.trim()) {
+          setLocalError("This resume has no content yet. Add details or upload a readable PDF/DOCX first.")
+          return
+        }
+        dispatch(getCareerFeedback({
+          resumeContent,
+          targetJobTitle: resume.targetJobTitle || null,
+        }))
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setLocalError(err?.response?.data?.message || err?.message || "Failed to read resume content")
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setExtracting(false)
+      })
+
+    return () => { cancelled = true }
   }, [open, resume?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const fb = careerFeedback
+  const isBusy = extracting || isGettingCareerFeedback
+  const displayError = localError || error
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose() }}>
@@ -118,7 +92,7 @@ export default function CareerFeedbackDialog({ open, onClose, resume }) {
         </DialogHeader>
 
         {/* Loading */}
-        {isGettingCareerFeedback && (
+        {isBusy && (
           <div className="flex flex-col items-center justify-center py-20 gap-3 text-slate-500">
             <Loader2 className="h-8 w-8 animate-spin text-brand" />
             <p className="text-sm">Analyzing your resume…</p>
@@ -126,14 +100,14 @@ export default function CareerFeedbackDialog({ open, onClose, resume }) {
         )}
 
         {/* Error */}
-        {!isGettingCareerFeedback && error && (
+        {!isBusy && displayError && (
           <div className="mx-6 my-8 p-4 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
-            {error}
+            {displayError}
           </div>
         )}
 
         {/* Results */}
-        {!isGettingCareerFeedback && fb && (
+        {!isBusy && fb && (
           <ScrollArea className="max-h-[75vh]">
             <div className="px-6 py-5 space-y-6">
 

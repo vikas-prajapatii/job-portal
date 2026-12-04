@@ -47,6 +47,12 @@ spring:
           predicates:
             - Path=/api/notifications/**
 
+        # AI Service
+        - id: ai-service
+          uri: lb://JOB-PORTAL-AI-SERVICE
+          predicates:
+            - Path=/api/ai/**
+
       globalcors:
         cors-configurations:
           '[/**]':

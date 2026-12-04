@@ -1,13 +1,13 @@
 import { Button } from "../ui/button"
 
-export default function GoogleButton({ children = "Continue with Google", onClick }) {
+export default function GoogleButton({ children = "Continue with Google", role, onClick }) {
   const handleClick = () => {
-    console.log("Google OAuth clicked")
     if (onClick) {
       onClick()
     } else {
-      const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || "http://localhost:9000";
-      window.location.href = `${apiBaseUrl}/oauth2/authorization/google`;
+      const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || "http://localhost:5000"
+      const roleParam = role ? `?role=${encodeURIComponent(role)}` : ""
+      window.location.href = `${apiBaseUrl}/oauth2/authorization/google${roleParam}`
     }
   }
 

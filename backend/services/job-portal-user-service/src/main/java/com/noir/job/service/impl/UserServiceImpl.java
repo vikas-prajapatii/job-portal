@@ -6,6 +6,7 @@ import com.noir.job.common.dto.response.UserResponse;
 import com.noir.job.common.exception.UserException;
 import com.noir.job.dto.request.UpdateUserRequest;
 import com.noir.job.entity.User;
+import com.noir.job.exception.UserNotFoundException;
 import com.noir.job.mapper.UserMapper;
 import com.noir.job.repository.UserRepository;
 import com.noir.job.service.UserService;
@@ -25,16 +26,20 @@ public class UserServiceImpl implements UserService {
     @Override
     public User getUserByEmail(String email) throws UserException {
         User user = userRepository.findByEmail(email);
-        if (user == null) {
-            throw new UserException("User not found with email: " + email);
+        if (user == null || user.getStatus() == UserStatus.DELETED) {
+            throw new UserNotFoundException("User doesn't exist");
         }
         return user;
     }
 
     @Override
     public User getUserById(Long id) throws UserException {
-        return userRepository.findById(id)
-                .orElseThrow(() -> new UserException("User not found with id: " + id));
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new UserNotFoundException("User doesn't exist"));
+        if (user.getStatus() == UserStatus.DELETED) {
+            throw new UserNotFoundException("User doesn't exist");
+        }
+        return user;
     }
 
     @Override

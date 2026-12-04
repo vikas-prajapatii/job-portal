@@ -1,11 +1,12 @@
 package com.noir.job.security;
 
-import com.noir.job.entity.User;
-import com.noir.job.entity.Otp;
+import com.noir.job.common.domain.Role;
 import com.noir.job.common.domain.UserStatus;
+import com.noir.job.entity.Otp;
+import com.noir.job.entity.User;
+import com.noir.job.service.MailService;
 import com.noir.job.service.OAuth2Service;
 import com.noir.job.service.OtpService;
-import com.noir.job.service.MailService;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -19,15 +20,20 @@ import org.springframework.security.web.authentication.SimpleUrlAuthenticationSu
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 
 @Component
 @RequiredArgsConstructor
 public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler {
 
+    private static final String FRONTEND_BASE_URL = "http://localhost:5173";
+
     private final OAuth2Service oauth2Service;
     private final JwtProvider jwtProvider;
     private final OtpService otpService;
     private final MailService mailService;
+    private final HttpCookieOAuth2AuthorizationRequestRepository cookieAuthorizationRequestRepository;
 
     @Override
     public void onAuthenticationSuccess(
@@ -37,17 +43,27 @@ public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler 
             throws IOException, ServletException {
 
         OAuth2User oauthUser = (OAuth2User) authentication.getPrincipal();
+        Role requestedRole = resolveRequestedRole(request, response);
+        User user = oauth2Service.saveOrUpdate(oauthUser, requestedRole);
 
-        User user = oauth2Service.saveOrUpdate(oauthUser);
+        if (user.getStatus() == UserStatus.SUSPENDED || user.getStatus() == UserStatus.DELETED) {
+            String msg = URLEncoder.encode(
+                    "Your account is suspended or inactive. Please contact support.",
+                    StandardCharsets.UTF_8
+            );
+            response.sendRedirect(FRONTEND_BASE_URL + "/login?error=" + msg);
+            return;
+        }
 
-        if (!user.getVerified()) {
+        if (!Boolean.TRUE.equals(user.getVerified())) {
             try {
                 Otp otp = otpService.generateAndSaveOtp(user);
                 mailService.sendOtp(user.getEmail(), otp.getCode());
-            } catch (Exception e) {
-                e.printStackTrace();
+            } catch (Exception ignored) {
+                // Allow redirect to OTP page even if mail rate-limited
             }
-            response.sendRedirect("http://localhost:5173/verify-otp?email=" + user.getEmail());
+            String encodedEmail = URLEncoder.encode(user.getEmail(), StandardCharsets.UTF_8);
+            response.sendRedirect(FRONTEND_BASE_URL + "/verify-otp?email=" + encodedEmail);
             return;
         }
 
@@ -66,6 +82,16 @@ public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler 
         String accessToken = jwtProvider.generateToken(authToken, user.getId());
         String refreshToken = jwtProvider.generateRefreshToken(authToken, user.getId());
 
-        response.sendRedirect("http://localhost:5173/login?token=" + accessToken + "&refreshToken=" + refreshToken);
+        response.sendRedirect(
+                FRONTEND_BASE_URL + "/login?token=" + accessToken + "&refreshToken=" + refreshToken
+        );
+    }
+
+    private Role resolveRequestedRole(HttpServletRequest request, HttpServletResponse response) {
+        return cookieAuthorizationRequestRepository
+                .getAndClearRequestedRole(request, response)
+                .filter(value -> "ROLE_EMPLOYER".equals(value) || "ROLE_JOB_SEEKER".equals(value))
+                .map(Role::valueOf)
+                .orElse(Role.ROLE_JOB_SEEKER);
     }
 }

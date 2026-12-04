@@ -38,8 +38,15 @@ api.interceptors.response.use(
       // Token expired or invalid - clear auth data
       localStorage.removeItem("accessToken")
 
-      // Redirect to login page if not already there
-      if (window.location.pathname !== "/login") {
+      // Redirect to login page if not already on a public auth route
+      const authRoutes = [
+        "/login",
+        "/register",
+        "/verify-otp",
+        "/forgot-password",
+        "/reset-password",
+      ]
+      if (!authRoutes.includes(window.location.pathname)) {
         window.location.href = "/login"
       }
     }

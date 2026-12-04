@@ -50,11 +50,11 @@ function CreativeSection({ title }) {
   )
 }
 
-// ── Template Previews ─────────────────────────────────────────────────────────
+// ── Template Previews (forced crisp white paper in both light & dark UI) ──────
 
 export function TemplateProfessional() {
   return (
-    <div className="w-full h-full bg-white p-2.5 font-sans text-[6px] leading-tight select-none">
+    <div className="w-full h-full bg-white text-slate-900 p-2.5 font-sans text-[6px] leading-tight select-none">
       <div className="border-b-2 border-[#1e3a5f] pb-1.5 mb-1.5">
         <div className="font-bold text-[9px] text-[#1e3a5f]">JOHN DOE</div>
         <div className="text-[#475569]">Software Engineer</div>
@@ -64,8 +64,8 @@ export function TemplateProfessional() {
         </div>
       </div>
       <SectionBlock title="EXPERIENCE" color="#1e3a5f" />
-      <div className="space-y-1 mb-1.5">
-        <div className="font-semibold">Senior Engineer · TechCorp</div>
+      <div className="space-y-0.5 mb-1.5">
+        <div className="font-semibold text-slate-900">Senior Engineer · TechCorp</div>
         <div className="text-[#64748b]">2021 – Present</div>
         <FakeLines count={2} />
       </div>
@@ -73,7 +73,7 @@ export function TemplateProfessional() {
       <FakeLines count={2} />
       <SectionBlock title="SKILLS" color="#1e3a5f" />
       <div className="flex flex-wrap gap-1 mt-0.5">
-        {["React", "Node.js", "AWS", "Docker"].map((s) => (
+        {["Java", "Spring", "React", "AWS"].map((s) => (
           <span key={s} className="border border-[#1e3a5f] text-[#1e3a5f] rounded px-0.5">{s}</span>
         ))}
       </div>
@@ -83,20 +83,20 @@ export function TemplateProfessional() {
 
 export function TemplateClassic() {
   return (
-    <div className="w-full h-full bg-[#fdfaf5] font-serif text-[6px] leading-tight select-none">
+    <div className="w-full h-full bg-[#fdfaf5] text-slate-900 font-serif text-[6px] leading-tight select-none">
       <div className="bg-[#1f2937] text-white px-2.5 py-2 mb-1.5">
         <div className="font-bold text-[10px] text-center">JOHN DOE</div>
         <div className="text-[#d1d5db] text-center">john@email.com · +1 555-0100</div>
       </div>
-      <div className="px-2.5">
+      <div className="px-2.5 text-slate-900">
         <ClassicSection title="PROFESSIONAL EXPERIENCE" />
         <div className="space-y-0.5 mb-1.5">
-          <div className="font-bold">Senior Engineer — TechCorp</div>
+          <div className="font-bold text-slate-900">Senior Engineer — TechCorp</div>
           <div className="italic text-[#6b7280]">2021 – Present · San Francisco</div>
           <FakeLines count={2} />
         </div>
         <ClassicSection title="EDUCATION" />
-        <div className="font-bold">B.S. Computer Science</div>
+        <div className="font-bold text-slate-900">B.S. Computer Science</div>
         <div className="italic text-[#6b7280]">UC Berkeley · 2019</div>
         <ClassicSection title="SKILLS & INTERESTS" />
         <FakeLines count={1} />
@@ -107,10 +107,9 @@ export function TemplateClassic() {
 
 export function TemplateModern() {
   return (
-    <div className="w-full h-full flex text-[6px] leading-tight select-none font-sans">
-      {/* Sidebar */}
+    <div className="w-full h-full bg-white text-slate-900 flex text-[6px] leading-tight select-none font-sans">
       <div className="bg-[#1e40af] text-white w-[38%] p-2 flex flex-col gap-1.5">
-        <div className="h-8 w-8 rounded-full bg-blue-300 mx-auto mb-0.5" />
+        <div className="h-7 w-7 rounded-full bg-blue-300 mx-auto mb-0.5" />
         <div className="font-bold text-[8px] text-center leading-tight">John Doe</div>
         <div className="text-blue-200 text-center">Engineer</div>
         <div className="border-t border-blue-400 pt-1 mt-0.5">
@@ -129,16 +128,15 @@ export function TemplateModern() {
           ))}
         </div>
       </div>
-      {/* Main */}
-      <div className="flex-1 p-2">
+      <div className="flex-1 bg-white text-slate-900 p-2">
         <ModernSection title="EXPERIENCE" />
         <div className="mb-1.5">
-          <div className="font-bold">Senior Engineer</div>
+          <div className="font-bold text-slate-900">Senior Engineer</div>
           <div className="text-[#6b7280]">TechCorp · 2021–Now</div>
           <FakeLines count={2} />
         </div>
         <ModernSection title="EDUCATION" />
-        <div className="font-bold">B.S. Computer Science</div>
+        <div className="font-bold text-slate-900">B.S. Computer Science</div>
         <div className="text-[#6b7280]">UC Berkeley · 2019</div>
         <ModernSection title="PROJECTS" />
         <FakeLines count={2} />
@@ -149,7 +147,7 @@ export function TemplateModern() {
 
 export function TemplateMinimal() {
   return (
-    <div className="w-full h-full bg-white px-3 py-2.5 font-sans text-[6px] leading-tight select-none">
+    <div className="w-full h-full bg-white text-slate-900 px-3 py-2.5 font-sans text-[6px] leading-tight select-none">
       <div className="mb-2">
         <div className="text-[11px] font-bold tracking-tight text-slate-900">John Doe</div>
         <div className="text-slate-500 mt-0.5">Software Engineer · San Francisco</div>
@@ -182,7 +180,7 @@ export function TemplateMinimal() {
 
 export function TemplateCreative() {
   return (
-    <div className="w-full h-full bg-[#f5f3ff] font-sans text-[6px] leading-tight select-none overflow-hidden">
+    <div className="w-full h-full bg-[#f5f3ff] text-slate-900 font-sans text-[6px] leading-tight select-none overflow-hidden">
       <div className="bg-linear-to-br from-[#7c3aed] to-[#4f46e5] text-white px-2.5 py-2 relative">
         <div className="absolute -top-2 -right-2 h-12 w-12 rounded-full bg-white opacity-10" />
         <div className="font-bold text-[10px]">John Doe</div>
@@ -198,7 +196,7 @@ export function TemplateCreative() {
           <FakeLines count={1} />
         </div>
         <CreativeSection title="EXPERIENCE" />
-        <div className="font-bold">UI Lead · DesignStudio</div>
+        <div className="font-bold text-slate-900">UI Lead · DesignStudio</div>
         <div className="text-[#7c3aed]">2021 – Present</div>
         <FakeLines count={1} />
         <CreativeSection title="SKILLS" />
@@ -260,7 +258,7 @@ export const TEMPLATES = [
 export const TEMPLATE_BADGE_COLORS = {
   PROFESSIONAL: "bg-slate-800 text-white",
   CLASSIC:      "bg-amber-800 text-white",
-  MODERN:       "bg-brand text-white",
-  MINIMAL:      "bg-gray-500 text-white",
+  MODERN:       "bg-indigo-600 text-white",
+  MINIMAL:      "bg-slate-600 text-white",
   CREATIVE:     "bg-violet-600 text-white",
 }

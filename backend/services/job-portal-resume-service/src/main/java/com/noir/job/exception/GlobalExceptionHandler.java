@@ -16,6 +16,12 @@ import java.util.Map;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    @ExceptionHandler(ResumeException.class)
+    public ResponseEntity<ApiResponse> handleResumeException(ResumeException ex) {
+        return ResponseEntity.status(ex.getStatus())
+                .body(new ApiResponse(ex.getMessage(), false));
+    }
+
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ApiResponse> handleResourceNotFoundException(ResourceNotFoundException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)

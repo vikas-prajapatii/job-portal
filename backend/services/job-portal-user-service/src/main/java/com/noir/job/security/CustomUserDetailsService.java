@@ -24,7 +24,7 @@ public class CustomUserDetailsService implements UserDetailsService {
         User user = userRepository.findByEmail(email);
 
         if (user == null) {
-            throw new UsernameNotFoundException("User not found with email: " + email);
+            throw new UsernameNotFoundException("User doesn't exist");
         }
 
         GrantedAuthority authority = new SimpleGrantedAuthority(user.getRole().toString());
@@ -32,7 +32,9 @@ public class CustomUserDetailsService implements UserDetailsService {
                 Collections.singletonList(authority);
 
         return new org.springframework.security.core.userdetails.User(
-                user.getEmail(), user.getPassword(), authorities
+                user.getEmail(),
+                user.getPassword() != null ? user.getPassword() : "",
+                authorities
         );
     }
 }

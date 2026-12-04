@@ -1,15 +1,26 @@
-﻿import { useState, useEffect } from "react"
+﻿import { useState, useEffect, useRef } from "react"
 import { useDispatch, useSelector } from "react-redux"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
+import { Progress } from "@/components/ui/progress"
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Sparkles, FileText, PenTool, Target, TrendingUp, Upload, Copy, BrainCircuit, ChevronRight } from "lucide-react"
+import {
+  Sparkles, FileText, PenTool, Target, TrendingUp, Upload, Copy,
+  BrainCircuit, ChevronRight, Loader2, X, AlertCircle, CheckCircle2,
+} from "lucide-react"
 import { toast } from "sonner"
 import { fetchMyResumes, fetchResumeById } from "@/store/resume/resumeThunk"
+import { analyzeResumeFile, analyzeResumeText } from "@/store/ai/aiThunk"
+import { clearResumeAnalysis } from "@/store/ai/aiSlice"
+import { fetchUploadedResumeAsFile, serializeResume } from "@/utils/serializeResume"
 import CareerFeedbackDialog from "@/components/user/resumes/CareerFeedbackDialog"
+import SkillGapAnalyzer from "@/components/user/ai/SkillGapAnalyzer"
+import JobMatchRecommendations from "@/components/user/ai/JobMatchRecommendations"
 
 const aiTools = [
   {
@@ -122,44 +133,99 @@ function ToolCard({ tool, onSelect }) {
   )
 }
 
-function ResumeAnalyzer() {
-  const [isAnalyzing, setIsAnalyzing] = useState(false)
-  const [analysis, setAnalysis] = useState(null)
+const MAX_RESUME_BYTES = 10 * 1024 * 1024
+const ALLOWED_RESUME_EXT = /\.(pdf|doc|docx|txt)$/i
+const PRIORITY_BADGE = {
+  HIGH:   "bg-red-100 text-red-700 border-red-200",
+  MEDIUM: "bg-amber-100 text-amber-700 border-amber-200",
+  LOW:    "bg-emerald-100 text-emerald-700 border-emerald-200",
+}
 
-  const handleAnalyze = () => {
-    setIsAnalyzing(true)
-    setTimeout(() => {
-      setAnalysis({
-        score: 85,
-        strengths: [
-          "Strong technical skills section with relevant technologies",
-          "Clear and measurable achievements",
-          "Good formatting and structure",
-        ],
-        improvements: [
-          "Add more quantifiable results to work experience",
-          "Include a professional summary at the top",
-          "Add links to portfolio or GitHub projects",
-        ],
-        keywords: ["React", "TypeScript", "Leadership", "Agile"],
-      })
-      setIsAnalyzing(false)
-      toast.success("Resume analysis complete!")
-    }, 2000)
+function ResumeAnalyzer() {
+  const dispatch = useDispatch()
+  const fileInputRef = useRef(null)
+  const { resumes } = useSelector((s) => s.resume)
+  const { resumeAnalysis: analysis, isAnalyzingResume, error: aiError } = useSelector((s) => s.ai)
+
+  const [file, setFile]                     = useState(null)
+  const [selectedResumeId, setSelectedResumeId] = useState("")
+  const [targetJobTitle, setTargetJobTitle] = useState("")
+  const [isDragging, setIsDragging]         = useState(false)
+  const [isPreparing, setIsPreparing]       = useState(false)
+
+  useEffect(() => {
+    dispatch(fetchMyResumes())
+    return () => { dispatch(clearResumeAnalysis()) }
+  }, [dispatch])
+
+  const handleFileSelect = (chosen) => {
+    if (!chosen) return
+    if (!ALLOWED_RESUME_EXT.test(chosen.name)) {
+      toast.error("Only PDF, DOC, DOCX, and TXT files are supported")
+      return
+    }
+    if (chosen.size > MAX_RESUME_BYTES) {
+      toast.error("Resume file must not exceed 10 MB")
+      return
+    }
+    setFile(chosen)
+    setSelectedResumeId("")
   }
+
+  const handleAnalyze = async () => {
+    if (!file && !selectedResumeId) {
+      toast.error("Please upload a resume file or select one of your saved resumes")
+      return
+    }
+    dispatch(clearResumeAnalysis())
+    try {
+      if (file) {
+        await dispatch(analyzeResumeFile({ file, targetJobTitle })).unwrap()
+      } else {
+        setIsPreparing(true)
+        const action = await dispatch(fetchResumeById(Number(selectedResumeId)))
+        const fullResume = action.payload?.data ?? action.payload
+        if (!fullResume) throw new Error("Failed to load selected resume")
+
+        if (fullResume.uploadedFileUrl) {
+          const uploadedFile = await fetchUploadedResumeAsFile(fullResume)
+          setIsPreparing(false)
+          await dispatch(analyzeResumeFile({ file: uploadedFile, targetJobTitle })).unwrap()
+        } else {
+          const resumeContent = serializeResume(fullResume)
+          setIsPreparing(false)
+          if (!resumeContent.trim()) {
+            throw new Error("Selected resume has no content yet. Add details before analyzing.")
+          }
+          await dispatch(analyzeResumeText({
+            resumeContent,
+            targetJobTitle: targetJobTitle.trim() || null,
+          })).unwrap()
+        }
+      }
+      toast.success("Resume analysis complete!")
+    } catch (err) {
+      setIsPreparing(false)
+      toast.error(typeof err === "string" ? err : err?.message || "Failed to analyze resume")
+    }
+  }
+
+  const isBusy = isPreparing || isAnalyzingResume
+  const score = analysis?.overallScore ?? 0
 
   return (
     <div className="space-y-6">
       <Card className="border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50">
         <CardContent className="p-6">
           <div className="flex items-start gap-4">
-            <div className="h-12 w-12 rounded-lg bg-brand flex items-center justify-center">
+            <div className="h-12 w-12 rounded-lg bg-brand flex items-center justify-center shrink-0">
               <FileText className="h-6 w-6 text-white" />
             </div>
             <div>
-              <h2 className="text-xl font-bold text-slate-900 mb-2">Resume Analyzer</h2>
-              <p className="text-slate-700 mb-4">
-                Upload your resume and get instant AI-powered feedback to improve your job prospects
+              <h2 className="text-xl font-bold text-slate-900 mb-1">AI Resume Analyzer</h2>
+              <p className="text-slate-700 text-sm">
+                Upload a PDF, DOC, DOCX, or TXT resume—or pick a saved resume—for real AI ATS scoring,
+                strengths, keyword detection, and actionable improvements.
               </p>
             </div>
           </div>
@@ -167,67 +233,208 @@ function ResumeAnalyzer() {
       </Card>
 
       <Card>
-        <CardContent className="p-6">
-          <div className="border-2 border-dashed border-slate-300 rounded-lg p-8 text-center">
-            <Upload className="h-12 w-12 text-slate-400 mx-auto mb-4" />
-            <h3 className="font-semibold text-slate-900 mb-2">Upload Your Resume</h3>
-            <p className="text-sm text-slate-600 mb-4">PDF, DOC, or DOCX (Max 5MB)</p>
-            <Button onClick={handleAnalyze} disabled={isAnalyzing}>
-              {isAnalyzing ? "Analyzing..." : "Analyze Resume"}
+        <CardContent className="p-6 space-y-5">
+          {/* Dropzone */}
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".pdf,.doc,.docx,.txt,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+            className="hidden"
+            onChange={(e) => {
+              handleFileSelect(e.target.files?.[0])
+              e.target.value = ""
+            }}
+          />
+
+          <div
+            onDragOver={(e) => { e.preventDefault(); setIsDragging(true) }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault()
+              setIsDragging(false)
+              handleFileSelect(e.dataTransfer.files?.[0])
+            }}
+            onClick={() => fileInputRef.current?.click()}
+            className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-colors ${
+              isDragging
+                ? "border-brand bg-blue-50"
+                : "border-slate-300 hover:border-brand/60 hover:bg-slate-50"
+            }`}
+          >
+            {file ? (
+              <div className="flex items-center justify-between gap-3 max-w-md mx-auto rounded-lg border border-blue-200 bg-blue-50/70 p-3 text-left">
+                <div className="flex items-center gap-3 min-w-0">
+                  <FileText className="h-6 w-6 text-brand shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-slate-900 truncate">{file.name}</p>
+                    <p className="text-xs text-slate-500">{(file.size / 1024).toFixed(1)} KB</p>
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={(e) => { e.stopPropagation(); setFile(null) }}
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+            ) : (
+              <>
+                <Upload className="h-10 w-10 text-slate-400 mx-auto mb-3" />
+                <h3 className="font-semibold text-slate-900 mb-1">Upload Your Resume</h3>
+                <p className="text-sm text-slate-500">Click to browse or drag & drop · PDF, DOC, DOCX, TXT (Max 10MB)</p>
+              </>
+            )}
+          </div>
+
+          {/* Or pick saved resume */}
+          {resumes.length > 0 && (
+            <div className="space-y-1.5">
+              <Label htmlFor="analyzer-saved-resume" className="text-xs font-semibold text-slate-600">
+                Or Choose a Saved Resume
+              </Label>
+              <select
+                id="analyzer-saved-resume"
+                value={selectedResumeId}
+                onChange={(e) => {
+                  setSelectedResumeId(e.target.value)
+                  if (e.target.value) setFile(null)
+                }}
+                className="w-full h-10 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand/30"
+              >
+                <option value="">-- Select from My Resumes --</option>
+                {resumes.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.title}{r.uploadedFileName ? ` (${r.uploadedFileName})` : ` (${r.template})`}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {/* Target role + Analyze CTA */}
+          <div className="flex flex-col sm:flex-row gap-3 items-end">
+            <div className="flex-1 w-full space-y-1.5">
+              <Label htmlFor="analyzer-target-role" className="text-xs font-semibold text-slate-600">
+                Target Job Role (optional)
+              </Label>
+              <Input
+                id="analyzer-target-role"
+                value={targetJobTitle}
+                onChange={(e) => setTargetJobTitle(e.target.value)}
+                placeholder="e.g. Java Backend Developer, React Engineer"
+                disabled={isBusy}
+              />
+            </div>
+            <Button
+              onClick={handleAnalyze}
+              disabled={isBusy || (!file && !selectedResumeId)}
+              className="bg-brand hover:bg-brand/90 w-full sm:w-auto shrink-0"
+            >
+              {isBusy
+                ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Analyzing...</>
+                : <><Sparkles className="h-4 w-4 mr-2" />Analyze Resume</>}
             </Button>
           </div>
         </CardContent>
       </Card>
 
+      {aiError && !isBusy && !analysis && (
+        <Card className="border-red-200 bg-red-50">
+          <CardContent className="p-4 flex items-center gap-3 text-sm text-red-700">
+            <AlertCircle className="h-5 w-5 shrink-0" />
+            <span>{aiError}</span>
+          </CardContent>
+        </Card>
+      )}
+
       {analysis && (
         <Card>
           <CardHeader>
-            <CardTitle>Analysis Results</CardTitle>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <CardTitle>Analysis Results</CardTitle>
+              {analysis.fileName && (
+                <Badge variant="outline" className="text-xs font-normal">
+                  {analysis.fileName}
+                </Badge>
+              )}
+            </div>
           </CardHeader>
           <CardContent className="space-y-6">
-            <div className="text-center p-6 bg-blue-50 rounded-lg">
-              <div className="text-4xl font-bold text-brand mb-2">{analysis.score}/100</div>
-              <p className="text-slate-700">Resume Score</p>
+            <div className="p-6 bg-blue-50 rounded-xl space-y-3 text-center">
+              <div className="text-4xl font-bold text-brand">{score}/100</div>
+              <p className="text-sm font-medium text-slate-700">Overall ATS & Readiness Score</p>
+              <Progress value={score} className="h-2 max-w-sm mx-auto" />
+              {analysis.summary && (
+                <p className="text-sm text-slate-600 max-w-2xl mx-auto pt-1">{analysis.summary}</p>
+              )}
             </div>
 
-            <div>
-              <h4 className="font-semibold text-green-900 mb-3">Strengths</h4>
-              <ul className="space-y-2">
-                {analysis.strengths.map((item, index) => (
-                  <li key={index} className="flex items-start gap-2 text-sm text-slate-700">
-                    <span className="text-green-600">✓</span>
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <Separator />
-
-            <div>
-              <h4 className="font-semibold text-orange-900 mb-3">Suggested Improvements</h4>
-              <ul className="space-y-2">
-                {analysis.improvements.map((item, index) => (
-                  <li key={index} className="flex items-start gap-2 text-sm text-slate-700">
-                    <span className="text-orange-600">→</span>
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <Separator />
-
-            <div>
-              <h4 className="font-semibold text-slate-900 mb-3">Key Skills Detected</h4>
-              <div className="flex flex-wrap gap-2">
-                {analysis.keywords.map((keyword) => (
-                  <Badge key={keyword} variant="secondary">
-                    {keyword}
-                  </Badge>
-                ))}
+            {analysis.strengths?.length > 0 && (
+              <div>
+                <h4 className="font-semibold text-green-900 mb-3 flex items-center gap-1.5">
+                  <CheckCircle2 className="h-4 w-4 text-green-600" />
+                  Strengths
+                </h4>
+                <ul className="space-y-2">
+                  {analysis.strengths.map((item, index) => (
+                    <li key={index} className="flex items-start gap-2 text-sm text-slate-700">
+                      <span className="text-green-600 font-bold">✓</span>
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
-            </div>
+            )}
+
+            <Separator />
+
+            {analysis.improvements?.length > 0 && (
+              <div>
+                <h4 className="font-semibold text-orange-900 mb-3">Suggested Improvements</h4>
+                <div className="space-y-3">
+                  {analysis.improvements.map((item, index) => {
+                    const prio = (item.priority || "MEDIUM").toUpperCase()
+                    return (
+                      <div key={index} className="rounded-lg border border-slate-200 p-3.5 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                            {item.section || "General"}
+                          </span>
+                          <Badge variant="outline" className={`text-[11px] ${PRIORITY_BADGE[prio] || PRIORITY_BADGE.MEDIUM}`}>
+                            {prio}
+                          </Badge>
+                        </div>
+                        {item.issue && <p className="text-sm font-medium text-slate-800">{item.issue}</p>}
+                        {item.suggestion && (
+                          <p className="text-sm text-slate-600">
+                            <span className="text-orange-600 font-semibold mr-1">→</span>
+                            {item.suggestion}
+                          </p>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+
+            {analysis.keywords?.length > 0 && (
+              <>
+                <Separator />
+                <div>
+                  <h4 className="font-semibold text-slate-900 mb-3">Key Skills Detected</h4>
+                  <div className="flex flex-wrap gap-2">
+                    {analysis.keywords.map((keyword) => (
+                      <Badge key={keyword} variant="secondary">
+                        {keyword}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
           </CardContent>
         </Card>
       )}
@@ -344,30 +551,6 @@ Best regards,
         </Card>
       )}
     </div>
-  )
-}
-
-function SkillGapAnalyzer() {
-  return (
-    <Card>
-      <CardContent className="p-12 text-center">
-        <Target className="h-16 w-16 text-green-600 mx-auto mb-4" />
-        <h3 className="text-xl font-bold text-slate-900 mb-2">Skill Gap Analyzer</h3>
-        <p className="text-slate-600">Coming soon...</p>
-      </CardContent>
-    </Card>
-  )
-}
-
-function JobMatchRecommendations() {
-  return (
-    <Card>
-      <CardContent className="p-12 text-center">
-        <TrendingUp className="h-16 w-16 text-orange-600 mx-auto mb-4" />
-        <h3 className="text-xl font-bold text-slate-900 mb-2">Job Match Recommendations</h3>
-        <p className="text-slate-600">Coming soon...</p>
-      </CardContent>
-    </Card>
   )
 }
 

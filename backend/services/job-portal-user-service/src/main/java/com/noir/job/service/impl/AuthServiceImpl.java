@@ -1,6 +1,8 @@
 package com.noir.job.service.impl;
 
+import com.noir.job.common.domain.AuthProvider;
 import com.noir.job.common.domain.Role;
+import com.noir.job.common.domain.UserStatus;
 import com.noir.job.common.dto.request.LoginRequest;
 import com.noir.job.common.dto.response.AuthResponse;
 import com.noir.job.common.exception.UserException;
@@ -8,10 +10,17 @@ import com.noir.job.dto.request.SignupRequest;
 import com.noir.job.dto.request.ForgotPasswordRequest;
 import com.noir.job.dto.request.ResetPasswordRequest;
 import com.noir.job.dto.request.VerifyOtpRequest;
+import com.noir.job.dto.request.ResendOtpRequest;
 import com.noir.job.dto.request.RefreshTokenRequest;
 import com.noir.job.dto.response.ApiResponse;
 import com.noir.job.entity.Otp;
 import com.noir.job.entity.User;
+import com.noir.job.exception.AccountAccessException;
+import com.noir.job.exception.AccountNotVerifiedException;
+import com.noir.job.exception.InvalidCredentialsException;
+import com.noir.job.exception.InvalidTokenException;
+import com.noir.job.exception.UserAlreadyExistsException;
+import com.noir.job.exception.UserNotFoundException;
 import com.noir.job.mapper.UserMapper;
 import com.noir.job.repository.UserRepository;
 import com.noir.job.security.CustomUserDetailsService;
@@ -19,16 +28,20 @@ import com.noir.job.security.JwtProvider;
 import com.noir.job.service.AuthService;
 import com.noir.job.service.MailService;
 import com.noir.job.service.OtpService;
+import io.jsonwebtoken.JwtException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.UUID;
 
 @Service
@@ -45,56 +58,52 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public AuthResponse signup(SignupRequest req) throws UserException {
-        if (userRepository.existsByEmail(req.getEmail())) {
-            throw new UserException("Email already registered: " + req.getEmail());
-        }
+        String normalizedEmail = req.getEmail().trim().toLowerCase();
 
         if (req.getRole() == Role.ROLE_ADMIN) {
-            throw new UserException("Cannot self-register as ROLE_ADMIN");
+            throw new AccountAccessException("Cannot self-register as ROLE_ADMIN");
         }
 
-        User user = new User();
-        user.setFullName(req.getFullName());
-        user.setEmail(req.getEmail());
+        User existing = userRepository.findByEmail(normalizedEmail);
+        if (existing != null && existing.getStatus() != UserStatus.DELETED) {
+            if (Boolean.TRUE.equals(existing.getVerified())) {
+                throw new UserAlreadyExistsException("User already exists with email: " + normalizedEmail);
+            }
+        }
+
+        User user = (existing != null && existing.getStatus() != UserStatus.DELETED) ? existing : new User();
+        user.setFullName(req.getFullName().trim());
+        user.setEmail(normalizedEmail);
         user.setPassword(passwordEncoder.encode(req.getPassword()));
         user.setPhone(req.getPhone());
         user.setRole(req.getRole());
-        user.setLastLogin(LocalDateTime.now());
+        user.setAuthProvider(AuthProvider.LOCAL);
+        user.setVerified(false);
+        user.setStatus(UserStatus.INACTIVE);
 
         User savedUser = userRepository.save(user);
 
-        // Generate OTP and send email
-        try {
-            Otp otp = otpService.generateAndSaveOtp(savedUser);
-            mailService.sendOtp(savedUser.getEmail(), otp.getCode());
-        } catch (Exception e) {
-            // Log and allow signup to continue so user is not blocked
-        }
-
-        UserDetails userDetails = customUserDetailsService.loadUserByUsername(savedUser.getEmail());
-        Authentication authentication = new UsernamePasswordAuthenticationToken(
-                savedUser.getEmail(), null, userDetails.getAuthorities()
-        );
-        SecurityContextHolder.getContext().setAuthentication(authentication);
-
-        String jwt = jwtProvider.generateToken(authentication, savedUser.getId());
-        String refreshToken = jwtProvider.generateRefreshToken(authentication, savedUser.getId());
+        // Require email OTP delivery before account activation
+        Otp otp = otpService.generateAndSaveOtp(savedUser);
+        mailService.sendOtp(savedUser.getEmail(), otp.getCode());
 
         AuthResponse response = new AuthResponse();
-        response.setTitle("Welcome " + savedUser.getFullName());
-        response.setMessage("Registration successful. Verification email sent.");
-        response.setJwt(jwt);
-        response.setRefreshToken(refreshToken);
+        response.setTitle("Verify your email");
+        response.setMessage("Verification OTP sent to " + savedUser.getEmail() + ". Please verify to activate your account.");
         response.setUser(UserMapper.toDTO(savedUser));
         return response;
     }
 
     @Override
     public AuthResponse login(LoginRequest req) throws UserException {
-        Authentication authentication = authenticate(req.getEmail(), req.getPassword());
+        User user = authenticate(req.getEmail(), req.getPassword());
+        Authentication authentication = new UsernamePasswordAuthenticationToken(
+                user.getEmail(),
+                null,
+                Collections.singletonList(new SimpleGrantedAuthority(user.getRole().name()))
+        );
         SecurityContextHolder.getContext().setAuthentication(authentication);
 
-        User user = userRepository.findByEmail(req.getEmail());
         String token = jwtProvider.generateToken(authentication, user.getId());
         String refreshToken = jwtProvider.generateRefreshToken(authentication, user.getId());
 
@@ -113,9 +122,13 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public ApiResponse<String> forgotPassword(ForgotPasswordRequest request) throws UserException {
-        User user = userRepository.findByEmail(request.getEmail());
-        if (user == null) {
-            throw new UserException("User not found with email: " + request.getEmail());
+        String normalizedEmail = request.getEmail().trim().toLowerCase();
+        User user = userRepository.findByEmail(normalizedEmail);
+        if (user == null || user.getStatus() == UserStatus.DELETED) {
+            throw new UserNotFoundException("User doesn't exist");
+        }
+        if (user.getPassword() == null || user.getPassword().isBlank()) {
+            throw new AccountAccessException("This account uses Google Sign-In and does not have a local password.");
         }
 
         String token = UUID.randomUUID().toString();
@@ -137,10 +150,10 @@ public class AuthServiceImpl implements AuthService {
     @Transactional
     public ApiResponse<String> resetPassword(ResetPasswordRequest request) throws UserException {
         User user = userRepository.findByResetToken(request.getToken())
-                .orElseThrow(() -> new UserException("Invalid or expired reset token"));
+                .orElseThrow(() -> new InvalidTokenException("Invalid or expired reset token"));
 
         if (user.getResetTokenExpiry() == null || user.getResetTokenExpiry().isBefore(LocalDateTime.now())) {
-            throw new UserException("Reset token has expired");
+            throw new InvalidTokenException("Reset token has expired");
         }
 
         user.setPassword(passwordEncoder.encode(request.getPassword()));
@@ -158,10 +171,14 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public AuthResponse verifyOtp(VerifyOtpRequest request) throws UserException {
-        otpService.verifyOtp(request.getEmail(), request.getOtp());
-        
-        User user = userRepository.findByEmail(request.getEmail());
-        
+        String normalizedEmail = request.getEmail().trim().toLowerCase();
+        otpService.verifyOtp(normalizedEmail, request.getOtp());
+
+        User user = userRepository.findByEmail(normalizedEmail);
+        if (user == null || user.getStatus() == UserStatus.DELETED) {
+            throw new UserNotFoundException("User doesn't exist");
+        }
+
         UserDetails userDetails = customUserDetailsService.loadUserByUsername(user.getEmail());
         Authentication authentication = new UsernamePasswordAuthenticationToken(
                 user.getEmail(), null, userDetails.getAuthorities()
@@ -173,7 +190,7 @@ public class AuthServiceImpl implements AuthService {
 
         AuthResponse response = new AuthResponse();
         response.setTitle("Account verified");
-        response.setMessage("Welcome to JobPortal");
+        response.setMessage("Email verified successfully. Welcome to NoirHire AI!");
         response.setJwt(jwt);
         response.setRefreshToken(refreshToken);
         response.setUser(UserMapper.toDTO(user));
@@ -181,15 +198,52 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
+    @Transactional
+    public ApiResponse<String> resendOtp(ResendOtpRequest request) throws UserException {
+        String normalizedEmail = request.getEmail().trim().toLowerCase();
+        User user = userRepository.findByEmail(normalizedEmail);
+        if (user == null || user.getStatus() == UserStatus.DELETED) {
+            throw new UserNotFoundException("User doesn't exist");
+        }
+        if (Boolean.TRUE.equals(user.getVerified())) {
+            throw new AccountAccessException("Email is already verified. Please sign in.");
+        }
+
+        Otp otp = otpService.generateAndSaveOtpWithCooldown(user, 30);
+        mailService.sendOtp(user.getEmail(), otp.getCode());
+
+        return ApiResponse.<String>builder()
+                .success(true)
+                .message("A new 6-digit verification OTP has been sent to " + user.getEmail())
+                .data("OTP resent")
+                .build();
+    }
+
+    @Override
     public AuthResponse refreshToken(RefreshTokenRequest request) throws UserException {
-        String email = jwtProvider.extractEmail(request.getRefreshToken());
-        UserDetails userDetails = customUserDetailsService.loadUserByUsername(email);
+        String email;
+        try {
+            email = jwtProvider.extractEmail(request.getRefreshToken());
+        } catch (JwtException | IllegalArgumentException ex) {
+            throw new InvalidTokenException("Invalid or expired refresh token");
+        }
+
+        UserDetails userDetails;
+        try {
+            userDetails = customUserDetailsService.loadUserByUsername(email);
+        } catch (UsernameNotFoundException ex) {
+            throw new UserNotFoundException("User doesn't exist");
+        }
 
         if (!jwtProvider.isTokenValid(request.getRefreshToken(), userDetails)) {
-            throw new UserException("Invalid or expired refresh token");
+            throw new InvalidTokenException("Invalid or expired refresh token");
         }
 
         User user = userRepository.findByEmail(email);
+        if (user == null || user.getStatus() == UserStatus.DELETED) {
+            throw new UserNotFoundException("User doesn't exist");
+        }
+
         Authentication authentication = new UsernamePasswordAuthenticationToken(
                 userDetails.getUsername(), null, userDetails.getAuthorities()
         );
@@ -203,20 +257,34 @@ public class AuthServiceImpl implements AuthService {
         return response;
     }
 
-    private Authentication authenticate(String email, String password) throws UserException {
-        UserDetails userDetails;
-        try {
-            userDetails = customUserDetailsService.loadUserByUsername(email);
-        } catch (org.springframework.security.core.userdetails.UsernameNotFoundException e) {
-            throw new UserException("User not found with email: " + email);
+    private User authenticate(String email, String password) throws UserException {
+        String normalizedEmail = email == null ? "" : email.trim().toLowerCase();
+        User user = userRepository.findByEmail(normalizedEmail);
+        if (user == null || user.getStatus() == UserStatus.DELETED) {
+            throw new UserNotFoundException("User doesn't exist");
         }
-        if (userDetails == null) {
-            throw new UserException("User not found with email: " + email);
+        if (user.getPassword() == null || user.getPassword().isBlank()) {
+            throw new InvalidCredentialsException("This account uses Google Sign-In. Please sign in with Google");
         }
-        if (!passwordEncoder.matches(password, userDetails.getPassword())) {
-            throw new UserException("Invalid email or password");
+        if (!passwordEncoder.matches(password, user.getPassword())) {
+            throw new InvalidCredentialsException("Your credentials are wrong");
         }
-        return new UsernamePasswordAuthenticationToken(email,
-                null, userDetails.getAuthorities());
+        if (!Boolean.TRUE.equals(user.getVerified())) {
+            if (!otpService.hasRecentOtp(user, 30)) {
+                Otp otp = otpService.generateAndSaveOtp(user);
+                mailService.sendOtp(user.getEmail(), otp.getCode());
+            }
+            throw new AccountNotVerifiedException(
+                    user.getEmail(),
+                    "Your email is not verified yet. Please enter the 6-digit OTP sent to " + user.getEmail()
+            );
+        }
+        if (user.getStatus() == UserStatus.SUSPENDED) {
+            throw new AccountAccessException("Your account is suspended. Please contact support");
+        }
+        if (user.getStatus() == UserStatus.INACTIVE) {
+            throw new AccountAccessException("Your account is inactive. Please verify your email or contact support");
+        }
+        return user;
     }
 }

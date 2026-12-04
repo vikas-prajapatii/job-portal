@@ -1,5 +1,6 @@
 package com.noir.job.service.impl;
 
+import com.noir.job.exception.EmailDeliveryException;
 import com.noir.job.service.MailService;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
@@ -9,6 +10,8 @@ import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
+
+import java.io.UnsupportedEncodingException;
 
 @Service
 @RequiredArgsConstructor
@@ -20,17 +23,17 @@ public class MailServiceImpl implements MailService {
     private String fromEmail;
 
     @Override
-    public void sendOtp(String to, String otp) {
+    public void sendOtp(String to, String otp) throws EmailDeliveryException {
         try {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true);
-            helper.setFrom(fromEmail);
+            helper.setFrom(fromEmail, "NoirHire AI");
             helper.setTo(to);
-            helper.setSubject("Verify your Email - JobPortal");
+            helper.setSubject("Verify your Email - NoirHire AI");
             helper.setText(buildOtpTemplate(otp), true);
             mailSender.send(message);
-        } catch (MessagingException | MailException e) {
-            throw new RuntimeException("Failed to send OTP email: " + e.getMessage());
+        } catch (MessagingException | MailException | UnsupportedEncodingException e) {
+            throw new EmailDeliveryException("Failed to send OTP email: " + e.getMessage());
         }
     }
 
@@ -70,17 +73,17 @@ public class MailServiceImpl implements MailService {
     }
 
     @Override
-    public void sendPasswordResetLink(String to, String resetLink) {
+    public void sendPasswordResetLink(String to, String resetLink) throws EmailDeliveryException {
         try {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true);
-            helper.setFrom(fromEmail);
+            helper.setFrom(fromEmail, "NoirHire AI");
             helper.setTo(to);
-            helper.setSubject("Reset your Password - JobPortal");
+            helper.setSubject("Reset your Password - NoirHire AI");
             helper.setText(buildResetPasswordTemplate(resetLink), true);
             mailSender.send(message);
-        } catch (MessagingException | MailException e) {
-            throw new RuntimeException("Failed to send password reset email: " + e.getMessage());
+        } catch (MessagingException | MailException | UnsupportedEncodingException e) {
+            throw new EmailDeliveryException("Failed to send password reset email: " + e.getMessage());
         }
     }
 

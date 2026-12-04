@@ -4,11 +4,15 @@ import {
   scoreCandidate,
   generateInterviewQuestions,
   analyzeSkillsGap,
+  analyzeSkillsGapFromFile,
   summarizeNotes,
   generateResumeSummary,
   generateExperienceBullets,
   parseResumeText,
   getResumeImprovements,
+  generateFullResume,
+  analyzeResumeFile,
+  analyzeResumeText,
   getCareerFeedback,
   generateJobDescription,
   generateJobRequirements,
@@ -17,6 +21,8 @@ import {
   generateJobResponsibilities,
   generateJobBenefits,
   recommendJobTags,
+  getJobMatchRecommendations,
+  getJobMatchRecommendationsFromFile,
   enhanceSearch,
 } from "./aiThunk";
 
@@ -32,6 +38,8 @@ const aiSlice = createSlice({
     experienceBullets: null,
     resumeParseResult: null,
     resumeImprovements: null,
+    generatedFullResume: null,
+    resumeAnalysis: null,
 
     jobDescription: null,
     jobRequirements: null,
@@ -42,6 +50,7 @@ const aiSlice = createSlice({
     recommendedTags: null,
 
     careerFeedback: null,
+    jobRecommendations: null,
     searchEnhancement: null,
 
     isGeneratingCoverLetter: false,
@@ -53,7 +62,10 @@ const aiSlice = createSlice({
     isGeneratingBullets: false,
     isParsingResume: false,
     isGettingImprovements: false,
+    isGeneratingFullResume: false,
+    isAnalyzingResume: false,
     isGettingCareerFeedback: false,
+    isGettingJobRecommendations: false,
     isEnhancingSearch: false,
 
     isGeneratingJobDescription: false,
@@ -101,8 +113,14 @@ const aiSlice = createSlice({
     clearResumeImprovements: (s) => {
       s.resumeImprovements = null;
     },
+    clearResumeAnalysis: (s) => {
+      s.resumeAnalysis = null;
+    },
     clearCareerFeedback: (s) => {
       s.careerFeedback = null;
+    },
+    clearJobRecommendations: (s) => {
+      s.jobRecommendations = null;
     },
     clearAiError: (s) => {
       s.error = null;
@@ -197,6 +215,20 @@ const aiSlice = createSlice({
         s.error = payload;
       })
 
+      // ── analyzeSkillsGapFromFile ───────────────────────────────────────────
+      .addCase(analyzeSkillsGapFromFile.pending, (s) => {
+        s.isAnalyzingSkillsGap = true;
+        s.error = null;
+      })
+      .addCase(analyzeSkillsGapFromFile.fulfilled, (s, { payload }) => {
+        s.isAnalyzingSkillsGap = false;
+        s.skillsGap = payload;
+      })
+      .addCase(analyzeSkillsGapFromFile.rejected, (s, { payload }) => {
+        s.isAnalyzingSkillsGap = false;
+        s.error = payload;
+      })
+
       // ── summarizeNotes ─────────────────────────────────────────────────────
       .addCase(summarizeNotes.pending, (s) => {
         s.isSummarizingNotes = true;
@@ -264,6 +296,34 @@ const aiSlice = createSlice({
       })
       .addCase(getResumeImprovements.rejected, (s, { payload }) => {
         s.isGettingImprovements = false;
+        s.error = payload;
+      })
+
+      // ── analyzeResumeFile ──────────────────────────────────────────────────
+      .addCase(analyzeResumeFile.pending, (s) => {
+        s.isAnalyzingResume = true;
+        s.error = null;
+      })
+      .addCase(analyzeResumeFile.fulfilled, (s, { payload }) => {
+        s.isAnalyzingResume = false;
+        s.resumeAnalysis = payload;
+      })
+      .addCase(analyzeResumeFile.rejected, (s, { payload }) => {
+        s.isAnalyzingResume = false;
+        s.error = payload;
+      })
+
+      // ── analyzeResumeText ──────────────────────────────────────────────────
+      .addCase(analyzeResumeText.pending, (s) => {
+        s.isAnalyzingResume = true;
+        s.error = null;
+      })
+      .addCase(analyzeResumeText.fulfilled, (s, { payload }) => {
+        s.isAnalyzingResume = false;
+        s.resumeAnalysis = payload;
+      })
+      .addCase(analyzeResumeText.rejected, (s, { payload }) => {
+        s.isAnalyzingResume = false;
         s.error = payload;
       })
 
@@ -379,6 +439,34 @@ const aiSlice = createSlice({
         s.error = payload;
       })
 
+      // ── getJobMatchRecommendations ─────────────────────────────────────────
+      .addCase(getJobMatchRecommendations.pending, (s) => {
+        s.isGettingJobRecommendations = true;
+        s.error = null;
+      })
+      .addCase(getJobMatchRecommendations.fulfilled, (s, { payload }) => {
+        s.isGettingJobRecommendations = false;
+        s.jobRecommendations = payload;
+      })
+      .addCase(getJobMatchRecommendations.rejected, (s, { payload }) => {
+        s.isGettingJobRecommendations = false;
+        s.error = payload;
+      })
+
+      // ── getJobMatchRecommendationsFromFile ─────────────────────────────────
+      .addCase(getJobMatchRecommendationsFromFile.pending, (s) => {
+        s.isGettingJobRecommendations = true;
+        s.error = null;
+      })
+      .addCase(getJobMatchRecommendationsFromFile.fulfilled, (s, { payload }) => {
+        s.isGettingJobRecommendations = false;
+        s.jobRecommendations = payload;
+      })
+      .addCase(getJobMatchRecommendationsFromFile.rejected, (s, { payload }) => {
+        s.isGettingJobRecommendations = false;
+        s.error = payload;
+      })
+
       // ── enhanceSearch ──────────────────────────────────────────────────────
       .addCase(enhanceSearch.pending, (s) => {
         s.isEnhancingSearch = true;
@@ -390,6 +478,20 @@ const aiSlice = createSlice({
       })
       .addCase(enhanceSearch.rejected, (s, { payload }) => {
         s.isEnhancingSearch = false;
+        s.error = payload;
+      })
+
+      // ── generateFullResume ─────────────────────────────────────────────────
+      .addCase(generateFullResume.pending, (s) => {
+        s.isGeneratingFullResume = true;
+        s.error = null;
+      })
+      .addCase(generateFullResume.fulfilled, (s, { payload }) => {
+        s.isGeneratingFullResume = false;
+        s.generatedFullResume = payload;
+      })
+      .addCase(generateFullResume.rejected, (s, { payload }) => {
+        s.isGeneratingFullResume = false;
         s.error = payload;
       })
   },
@@ -404,7 +506,9 @@ export const {
   clearExperienceBullets,
   clearResumeParseResult,
   clearResumeImprovements,
+  clearResumeAnalysis,
   clearCareerFeedback,
+  clearJobRecommendations,
   clearAiError,
   clearJobDescription,
   clearJobRequirements,

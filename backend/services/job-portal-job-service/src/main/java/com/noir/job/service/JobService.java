@@ -28,7 +28,7 @@ public interface JobService {
     List<JobResponse> getJobs(JobSearchRequest req);
 
 
-    List<JobResponse> aiSearch(AiSearchRequest req);
+    List<JobResponse> aiSearch(AiSearchRequest req) throws JobException;
 
     List<JobResponse> getJobsByCompany(Long companyId);
 

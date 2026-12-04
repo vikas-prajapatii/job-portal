@@ -13,50 +13,10 @@ import {
 import JobCard from "@/components/user/jobs/JobCard"
 import { fetchMyResumes, fetchResumeById } from "@/store/resume/resumeThunk"
 import { getCareerFeedback } from "@/store/ai/aiThunk"
+import { resolveResumeText } from "@/utils/serializeResume"
 import api from "@/store/api"
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-
-function serializeResume(resume) {
-  const lines = []
-  const pi = resume.personalInfo
-  if (pi) {
-    lines.push(`Name: ${pi.fullName || ""}`)
-    lines.push(`Email: ${pi.email || ""}`)
-    if (pi.location) lines.push(`Location: ${pi.location}`)
-    if (pi.linkedIn)  lines.push(`LinkedIn: ${pi.linkedIn}`)
-  }
-  if (resume.summary) lines.push(`\nSummary:\n${resume.summary}`)
-  if (resume.workExperiences?.length) {
-    lines.push("\nWork Experience:")
-    resume.workExperiences.forEach((w) => {
-      lines.push(`  - ${w.jobTitle} at ${w.companyName} (${w.startDate || "?"} – ${w.endDate || "Present"})`)
-      if (w.description) lines.push(`    ${w.description}`)
-    })
-  }
-  if (resume.educations?.length) {
-    lines.push("\nEducation:")
-    resume.educations.forEach((e) => {
-      lines.push(`  - ${e.degree || ""} in ${e.fieldOfStudy || ""} from ${e.institutionName || ""} (${e.startYear || ""} – ${e.endYear || ""})`)
-    })
-  }
-  if (resume.skills?.length) {
-    const names = resume.skills.map((s) => (typeof s === "string" ? s : s.skillName || s.name || ""))
-    lines.push(`\nSkills: ${names.filter(Boolean).join(", ")}`)
-  }
-  if (resume.certifications?.length) {
-    lines.push("\nCertifications:")
-    resume.certifications.forEach((c) => lines.push(`  - ${c.name} (${c.issuer || ""})`))
-  }
-  if (resume.projects?.length) {
-    lines.push("\nProjects:")
-    resume.projects.forEach((p) => {
-      lines.push(`  - ${p.title || p.name || ""}`)
-      if (p.description) lines.push(`    ${p.description}`)
-    })
-  }
-  return lines.join("\n")
-}
 
 const MATCH_COLOR = {
   HIGH:   "bg-emerald-100 text-emerald-700 border-emerald-200",
@@ -154,8 +114,11 @@ export default function AIMatch() {
       }
       const fullResume = resumeAction.payload?.data ?? resumeAction.payload
 
-      // 2. Serialize → career feedback
-      const resumeContent = serializeResume(fullResume)
+      // 2. Serialize or extract uploaded file text → career feedback
+      const resumeContent = await resolveResumeText(fullResume)
+      if (!resumeContent?.trim()) {
+        throw new Error("This resume has no content yet. Add details or upload a readable resume first.")
+      }
       const fbAction = await dispatch(getCareerFeedback({ resumeContent }))
       if (fbAction.meta.requestStatus !== "fulfilled") {
         throw new Error("AI analysis failed — please try again")

@@ -8,40 +8,72 @@ export const loginUser = createAsyncThunk(
     try {
       const response = await api.post("/auth/login", credentials);
 
-      // Store token in localStorage
-      if (response.data.jwt) {
+      // Store token in localStorage only if present
+      if (response.data?.jwt) {
         localStorage.setItem("accessToken", response.data.jwt);
       }
-      console.log("Logged in user:", response.data);
       return response.data;
     } catch (error) {
-      return rejectWithValue(
-        error.response?.data?.message || "Login failed. Please try again."
-      );
+      return rejectWithValue({
+        message: error.response?.data?.message || "Login failed. Please try again.",
+        code: error.response?.data?.data?.code || null,
+        email: error.response?.data?.data?.email || credentials?.email || null,
+      });
     }
   }
 );
 
-// Register User
+// Register User (creates inactive user & sends verification OTP - no JWT issued until verified)
 export const registerUser = createAsyncThunk(
   "auth/register",
   async (userData, { rejectWithValue }) => {
     try {
       const response = await api.post("/auth/signup", userData);
 
-      // Store token in localStorage
-      if (response.data.jwt) {
+      if (response.data?.jwt) {
         localStorage.setItem("accessToken", response.data.jwt);
       }
 
-      console.log("Registered user:", response.data);
-
       return response.data;
     } catch (error) {
-      console.log("Registration error:", error.response?.data);
       return rejectWithValue(
         error.response?.data?.message ||
           "Registration failed. Please try again."
+      );
+    }
+  }
+);
+
+// Verify Email OTP and activate account
+export const verifyOtp = createAsyncThunk(
+  "auth/verifyOtp",
+  async ({ email, otp }, { rejectWithValue }) => {
+    try {
+      const response = await api.post("/auth/verify-otp", { email, otp });
+      if (response.data?.jwt) {
+        localStorage.setItem("accessToken", response.data.jwt);
+      }
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(
+        error.response?.data?.message ||
+          "Invalid or expired OTP. Please try again."
+      );
+    }
+  }
+);
+
+// Resend Verification OTP
+export const resendOtp = createAsyncThunk(
+  "auth/resendOtp",
+  async (email, { rejectWithValue }) => {
+    try {
+      const response = await api.post("/auth/resend-otp", { email });
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(
+        error.response?.data?.message ||
+          "Could not resend OTP. Please try again shortly."
       );
     }
   }

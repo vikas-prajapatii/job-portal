@@ -28,6 +28,12 @@ public class AuthController {
             @RequestBody @Valid com.noir.job.dto.request.VerifyOtpRequest req) throws UserException {
         return ResponseEntity.ok(authService.verifyOtp(req));
     }
+
+    @PostMapping("/resend-otp")
+    public ResponseEntity<com.noir.job.dto.response.ApiResponse<String>> resendOtp(
+            @RequestBody @Valid com.noir.job.dto.request.ResendOtpRequest req) throws UserException {
+        return ResponseEntity.ok(authService.resendOtp(req));
+    }
     @PostMapping("/refresh")
     public ResponseEntity<AuthResponse> refreshToken(
             @RequestBody @Valid com.noir.job.dto.request.RefreshTokenRequest req) throws UserException {

@@ -12,9 +12,12 @@ import com.noir.job.dto.response.BulkScreeningResponse;
 import com.noir.job.dto.response.InterviewQuestionsResponse;
 import com.noir.job.dto.response.ScreeningScoreResponse;
 import com.noir.job.dto.response.SkillsGapResponse;
+import com.noir.job.exception.ResumeAnalysisException;
+import com.noir.job.util.ResumeTextExtractor;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -139,33 +142,117 @@ public class ApplicationAiService {
     }
 
 
+    public SkillsGapResponse analyzeSkillsGapFromFile(
+            MultipartFile file,
+            String jobTitle,
+            String experienceLevel,
+            String jobDescription,
+            List<String> candidateSkills,
+            List<String> requiredSkills) {
+        String extractedText = ResumeTextExtractor.extract(file);
+        SkillsGapRequest req = new SkillsGapRequest();
+        req.setJobTitle(jobTitle);
+        req.setExperienceLevel(experienceLevel);
+        req.setJobDescription(jobDescription);
+        req.setResumeContent(extractedText);
+        req.setCandidateSkills(candidateSkills);
+        req.setRequiredSkills(requiredSkills);
+        return analyzeSkillsGap(req);
+    }
+
     public SkillsGapResponse analyzeSkillsGap(SkillsGapRequest req) {
-        String candidateSkills = req.getCandidateSkills() != null
-                ? String.join(", ", req.getCandidateSkills()) : "None provided";
-        String requiredSkills = req.getRequiredSkills() != null
-                ? String.join(", ", req.getRequiredSkills()) : "None provided";
+        boolean hasSkills = req.getCandidateSkills() != null
+                && req.getCandidateSkills().stream().anyMatch(s -> s != null && !s.isBlank());
+        boolean hasResume = req.getResumeContent() != null && !req.getResumeContent().isBlank();
+        if (!hasSkills && !hasResume) {
+            throw new ResumeAnalysisException(
+                    "Please enter at least one skill or upload/select a resume to analyze");
+        }
+
+        String candidateSkills = hasSkills
+                ? req.getCandidateSkills().stream()
+                        .filter(s -> s != null && !s.isBlank())
+                        .map(String::trim)
+                        .collect(Collectors.joining(", "))
+                : "Infer directly from the resume content below";
+
+        String requiredSkills = (req.getRequiredSkills() != null
+                && req.getRequiredSkills().stream().anyMatch(s -> s != null && !s.isBlank()))
+                ? req.getRequiredSkills().stream()
+                        .filter(s -> s != null && !s.isBlank())
+                        .map(String::trim)
+                        .collect(Collectors.joining(", "))
+                : "Infer current industry-standard required skills for this role";
+
+        String experienceLevel = (req.getExperienceLevel() != null && !req.getExperienceLevel().isBlank())
+                ? req.getExperienceLevel().trim()
+                : "Not specified";
+
+        String jobDescription = (req.getJobDescription() != null && !req.getJobDescription().isBlank())
+                ? truncate(req.getJobDescription().trim(), 6000)
+                : "Not provided";
+
+        String resumeContent = hasResume
+                ? truncate(req.getResumeContent().trim(), 12000)
+                : "Not provided";
 
         String prompt = """
-                Analyze the skills gap between a candidate and a job requirement.
+                Perform an industry-grade technical and role-readiness skills gap analysis.
 
-                Job Title: %s
-                Candidate's Current Skills: %s
-                Skills Required for the Job: %s
+                Target Role: %s
+                Target Experience Level: %s
+                Target Job Description:
+                %s
 
+                Explicitly Required Skills: %s
+                Candidate's Listed Skills: %s
+                Candidate Resume Content:
+                %s
+
+                Return JSON with this exact structure:
                 {
-                  "matchedSkills": ["skills candidate has that are required"],
-                  "missingSkills": ["required skills candidate completely lacks"],
-                  "partialMatch": ["skills candidate has partially or related version of"],
-                  "prioritySkillsToLearn": ["top 3 skills to learn first, in order of importance"],
+                  "readinessScore": 72,
+                  "extractedCandidateSkills": ["skills detected from candidate profile/resume"],
+                  "targetRoleSkills": ["core industry skills required for the target role"],
+                  "matchedSkills": ["required skills the candidate clearly possesses"],
+                  "missingSkills": ["required skills the candidate completely lacks"],
+                  "partialMatch": ["related or adjacent skills the candidate has that can bridge to required skills"],
+                  "prioritySkillsToLearn": ["top 3-5 missing skills ordered by career impact"],
                   "learningRecommendations": [
-                    { "skill": "skill name", "why": "why this skill is important for the role", "howToLearn": "specific learning resource or approach" }
+                    {
+                      "skill": "skill name",
+                      "priority": "HIGH | MEDIUM | LOW",
+                      "estimatedTime": "e.g. 2-3 weeks",
+                      "why": "why this skill is critical for the target role",
+                      "howToLearn": "concrete learning path, official docs, or hands-on practice step"
+                    }
                   ],
-                  "overallReadiness": "Ready or Partially Ready or Needs Development",
-                  "summary": "2-sentence honest assessment"
+                  "projectIdeas": [
+                    "Concrete portfolio project idea combining the candidate's current strengths with missing skills"
+                  ],
+                  "overallReadiness": "Ready | Partially Ready | Needs Development",
+                  "summary": "2-3 sentence objective executive summary of role readiness and fastest path to close the gap"
                 }
-                """.formatted(req.getJobTitle(), candidateSkills, requiredSkills);
+
+                Rules:
+                - readinessScore: integer 0-100 calibrated against the target role and experience level
+                - Be specific to the actual candidate skills/resume and target role
+                - If Explicitly Required Skills was inferred, populate targetRoleSkills with realistic industry requirements for that role
+                - Provide 3-5 learningRecommendations ordered from HIGH to LOW priority, and 2-3 practical projectIdeas
+                """.formatted(
+                req.getJobTitle().trim(),
+                experienceLevel,
+                jobDescription,
+                requiredSkills,
+                candidateSkills,
+                resumeContent
+        );
 
         return geminiClient.generateJson(SYSTEM, prompt, SkillsGapResponse.class);
+    }
+
+    private String truncate(String text, int maxLen) {
+        return text.length() > maxLen ? text.substring(0, maxLen) : text;
     }
 
 

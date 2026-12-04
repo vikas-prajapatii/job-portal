@@ -7,6 +7,7 @@ import com.noir.job.common.dto.request.LoginRequest;
 import com.noir.job.dto.request.ForgotPasswordRequest;
 import com.noir.job.dto.request.ResetPasswordRequest;
 import com.noir.job.dto.request.VerifyOtpRequest;
+import com.noir.job.dto.request.ResendOtpRequest;
 import com.noir.job.dto.request.RefreshTokenRequest;
 import com.noir.job.dto.response.ApiResponse;
 
@@ -21,6 +22,8 @@ public interface AuthService {
     ApiResponse<String> resetPassword(ResetPasswordRequest req) throws UserException;
 
     AuthResponse verifyOtp(VerifyOtpRequest req) throws UserException;
+
+    ApiResponse<String> resendOtp(ResendOtpRequest req) throws UserException;
 
     AuthResponse refreshToken(RefreshTokenRequest req) throws UserException;
 }

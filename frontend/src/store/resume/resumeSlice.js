@@ -1,4 +1,5 @@
 ﻿import { createSlice } from "@reduxjs/toolkit"
+import { computeCompletionScore } from "@/utils/resumeHelpers"
 import {
   fetchMyResumes, fetchResumeById,
   createResume, uploadResume, updateResume, setDefaultResume, updateResumeSummary, deleteResume,
@@ -13,12 +14,23 @@ import {
 } from "./resumeThunk"
 
 // ── Helper: register add / update / delete cases for one section array ────────
+function syncScore(s) {
+  if (!s.currentResume) return
+  const score = computeCompletionScore(s.currentResume)
+  s.currentResume.completionScore = score
+  const idx = s.resumes.findIndex((r) => r.id === s.currentResume.id)
+  if (idx !== -1) s.resumes[idx] = { ...s.resumes[idx], completionScore: score }
+}
+
 function registerSection(builder, { add, update, del }, key) {
   builder
     .addCase(add.pending,   (s) => { s.isActionLoading = true; s.actionError = null })
     .addCase(add.fulfilled, (s, { payload }) => {
       s.isActionLoading = false
-      if (s.currentResume) s.currentResume[key] = [...(s.currentResume[key] ?? []), payload]
+      if (s.currentResume) {
+        s.currentResume[key] = [...(s.currentResume[key] ?? []), payload]
+        syncScore(s)
+      }
     })
     .addCase(add.rejected,  (s, { payload }) => { s.isActionLoading = false; s.actionError = payload })
 
@@ -29,6 +41,7 @@ function registerSection(builder, { add, update, del }, key) {
       if (s.currentResume?.[key]) {
         const i = s.currentResume[key].findIndex((x) => x.id === payload.id)
         if (i !== -1) s.currentResume[key][i] = payload
+        syncScore(s)
       }
     })
     .addCase(update.rejected,  (s, { payload }) => { s.isActionLoading = false; s.actionError = payload })
@@ -37,7 +50,10 @@ function registerSection(builder, { add, update, del }, key) {
     .addCase(del.pending,   (s) => { s.isActionLoading = true; s.actionError = null })
     .addCase(del.fulfilled, (s, { payload: id }) => {
       s.isActionLoading = false
-      if (s.currentResume?.[key]) s.currentResume[key] = s.currentResume[key].filter((x) => x.id !== id)
+      if (s.currentResume?.[key]) {
+        s.currentResume[key] = s.currentResume[key].filter((x) => x.id !== id)
+        syncScore(s)
+      }
     })
     .addCase(del.rejected,  (s, { payload }) => { s.isActionLoading = false; s.actionError = payload })
 }
@@ -109,6 +125,7 @@ const resumeSlice = createSlice({
         const i = s.resumes.findIndex((r) => r.id === payload.id)
         if (i !== -1) s.resumes[i] = payload
         if (s.currentResume?.id === payload.id) s.currentResume = payload
+        syncScore(s)
       })
       .addCase(updateResumeSummary.rejected,  (s, { payload }) => { s.isActionLoading = false; s.actionError = payload })
 
@@ -139,8 +156,7 @@ const resumeSlice = createSlice({
       .addCase(updatePersonalInfo.fulfilled, (s, { payload }) => {
         s.isActionLoading = false
         if (s.currentResume?.id === payload.id) s.currentResume = payload
-        const i = s.resumes.findIndex((r) => r.id === payload.id)
-        if (i !== -1) s.resumes[i] = { ...s.resumes[i], completionScore: payload.completionScore }
+        syncScore(s)
       })
       .addCase(updatePersonalInfo.rejected,  (s, { payload }) => { s.isActionLoading = false; s.actionError = payload })
 

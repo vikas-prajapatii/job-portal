@@ -2,19 +2,27 @@ package com.noir.job.service;
 
 import com.noir.job.client.GeminiClient;
 import com.noir.job.dto.request.CareerFeedbackRequest;
+import com.noir.job.dto.request.GenerateFullResumeRequest;
 import com.noir.job.dto.request.ResumeImprovementRequest;
 import com.noir.job.dto.request.ResumeParseRequest;
 import com.noir.job.dto.request.ResumeSummaryRequest;
 import com.noir.job.dto.request.WorkExperienceBulletRequest;
 import com.noir.job.dto.response.AiTextResponse;
 import com.noir.job.dto.response.CareerFeedbackResponse;
+import com.noir.job.dto.response.GeneratedFullResumeResponse;
+import com.noir.job.dto.response.ResumeAnalysisResponse;
 import com.noir.job.dto.response.ResumeImprovementResponse;
 import com.noir.job.dto.response.ResumeParseResponse;
 import com.noir.job.dto.response.WorkExperienceBulletsResponse;
+import com.noir.job.util.ResumeTextExtractor;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -213,5 +221,321 @@ public class ResumeAiService {
         );
 
         return geminiClient.generateJson(SYSTEM, prompt, ResumeImprovementResponse.class);
+    }
+
+    // ==================== Resume File Extractor & Full Analyzer ====================
+
+    public AiTextResponse extractResumeText(MultipartFile file) {
+        String extractedText = ResumeTextExtractor.extract(file);
+        return AiTextResponse.builder()
+                .content(extractedText)
+                .build();
+    }
+
+    public ResumeAnalysisResponse analyzeResumeFile(MultipartFile file, String targetJobTitle) {
+        String fileName = ResumeTextExtractor.sanitizeFileName(file != null ? file.getOriginalFilename() : null);
+        String extractedText = ResumeTextExtractor.extract(file);
+        return analyzeResumeText(extractedText, targetJobTitle, fileName);
+    }
+
+    public ResumeAnalysisResponse analyzeResumeText(String resumeContent, String targetJobTitle, String fileName) {
+        String prompt = """
+                Analyze this resume thoroughly for ATS readiness, clarity, impact, and role fit.
+
+                Target Job Title (if provided): %s
+
+                Resume Content:
+                %s
+
+                Return JSON with this exact structure:
+                {
+                  "overallScore": 78,
+                  "summary": "2-3 sentence overall assessment of this resume's strengths and readiness",
+                  "strengths": [
+                    "Specific strength 1 referencing actual skills/projects/experience from the resume",
+                    "Specific strength 2",
+                    "Specific strength 3"
+                  ],
+                  "improvements": [
+                    {
+                      "section": "Summary | Experience | Skills | Projects | Education | Formatting | General",
+                      "issue": "Specific gap or weakness found in this resume",
+                      "suggestion": "Concrete, actionable change the candidate should make",
+                      "priority": "HIGH | MEDIUM | LOW"
+                    }
+                  ],
+                  "keywords": ["DetectedSkill1", "DetectedSkill2", "DetectedTool3"]
+                }
+
+                Rules:
+                - overallScore: integer 0-100
+                - strengths: 3-5 concrete strengths grounded in the resume text
+                - improvements: 4-6 specific improvements ordered from HIGH to LOW priority
+                - keywords: 6-15 key technical skills, tools, frameworks, or domain keywords actually present in the resume
+                """.formatted(
+                targetJobTitle != null && !targetJobTitle.isBlank() ? targetJobTitle.trim() : "Not specified",
+                resumeContent
+        );
+
+        ResumeAnalysisResponse analysis = geminiClient.generateJson(SYSTEM, prompt, ResumeAnalysisResponse.class);
+        analysis.setFileName(fileName);
+        analysis.setExtractedCharCount(resumeContent.length());
+        return analysis;
+    }
+
+    // ==================== Phase 5: AI Full Resume Generator ====================
+
+    private static final Set<String> VALID_TEMPLATES = Set.of("PROFESSIONAL", "CLASSIC", "MODERN", "MINIMAL", "CREATIVE");
+    private static final Set<String> VALID_JOB_TYPES = Set.of("FULL_TIME", "PART_TIME", "CONTRACT", "INTERNSHIP", "FREELANCE", "REMOTE");
+    private static final Set<String> VALID_SKILL_LEVELS = Set.of("BEGINNER", "ELEMENTARY", "INTERMEDIATE", "ADVANCED", "EXPERT");
+    private static final Set<String> VALID_LANG_LEVELS = Set.of("BASIC", "CONVERSATIONAL", "PROFESSIONAL", "FLUENT", "NATIVE");
+
+    public GeneratedFullResumeResponse generateFullResume(GenerateFullResumeRequest req) {
+        String skillsText = (req.getSkills() != null && !req.getSkills().isEmpty())
+                ? String.join(", ", req.getSkills())
+                : "Not provided (infer core relevant skills for the target role)";
+
+        String prompt = """
+                Build a complete, ATS-ready, industry-standard resume strictly from the candidate's provided details and requested resume style.
+
+                Target Role: %s
+                Resume Style / Type: %s
+                Experience Level: %s
+                Preferred Template: %s
+                User Custom Instructions: %s
+
+                Candidate Contact Info:
+                - Full Name: %s
+                - Email: %s
+                - Phone: %s
+                - City: %s
+                - Country: %s
+                - LinkedIn: %s
+                - GitHub: %s
+                - Portfolio: %s
+
+                Candidate-Provided Sections:
+                - Skills: %s
+                - Education Details: %s
+                - Work Experience / Internships: %s
+                - Projects: %s
+                - Certifications: %s
+                - Languages: %s
+
+                Instructions:
+                1. Preserve all user-supplied contact details, names, degrees, companies, and project titles faithfully. Never invent fake employers if the candidate explicitly stated they are a fresher or gave specific experience.
+                2. Expand raw project descriptions and work experience notes into crisp, metric-driven ATS bullet points starting with strong action verbs (use "\\n" between bullets).
+                3. If the user gave skills, include all of them plus up to 3-4 closely complementary technical skills for the target role.
+                4. Write a sharp 3-sentence professional summary tailored to the target role & resume type.
+                5. Format ALL dates strictly as YYYY-MM-DD (e.g. "2023-06-01"). Omit URLs rather than inventing fake links unless valid http/https URLs were provided.
+
+                Return valid JSON with this EXACT structure:
+                {
+                  "suggestedTitle": "Concise resume title (e.g. Backend Java Engineer - Alex Morgan)",
+                  "recommendedTemplate": "PROFESSIONAL | CLASSIC | MODERN | MINIMAL | CREATIVE",
+                  "personalInfo": {
+                    "firstName": "",
+                    "lastName": "",
+                    "headline": "",
+                    "email": "",
+                    "phone": "",
+                    "city": "",
+                    "country": "",
+                    "linkedinUrl": "",
+                    "githubUrl": "",
+                    "portfolioUrl": ""
+                  },
+                  "summary": "3-sentence tailored summary",
+                  "workExperiences": [
+                    {
+                      "companyName": "",
+                      "jobTitle": "",
+                      "employmentType": "FULL_TIME | PART_TIME | CONTRACT | INTERNSHIP | FREELANCE | REMOTE",
+                      "location": "",
+                      "startDate": "2023-01-01",
+                      "endDate": null,
+                      "isCurrentJob": true,
+                      "description": "• Bullet 1\\n• Bullet 2\\n• Bullet 3",
+                      "technologies": ["Tech1", "Tech2"]
+                    }
+                  ],
+                  "educations": [
+                    {
+                      "institutionName": "",
+                      "degree": "",
+                      "fieldOfStudy": "",
+                      "grade": "",
+                      "startDate": "2019-08-01",
+                      "endDate": "2023-05-01",
+                      "isCurrentlyStudying": false,
+                      "description": ""
+                    }
+                  ],
+                  "skills": [
+                    {
+                      "skillName": "",
+                      "proficiencyLevel": "BEGINNER | ELEMENTARY | INTERMEDIATE | ADVANCED | EXPERT",
+                      "yearsOfExperience": 2
+                    }
+                  ],
+                  "projects": [
+                    {
+                      "title": "",
+                      "description": "• Problem, architecture, and measurable outcome",
+                      "technologies": ["Tech1", "Tech2"],
+                      "projectUrl": null,
+                      "sourceCodeUrl": null,
+                      "isOngoing": false
+                    }
+                  ],
+                  "certifications": [
+                    {
+                      "name": "",
+                      "issuingOrganization": "",
+                      "issueDate": "2024-01-01",
+                      "credentialId": null,
+                      "credentialUrl": null
+                    }
+                  ],
+                  "languages": [
+                    {
+                      "languageName": "English",
+                      "proficiency": "FLUENT | PROFESSIONAL | NATIVE | CONVERSATIONAL | BASIC"
+                    }
+                  ]
+                }
+                """.formatted(
+                safe(req.getTargetRole(), "Software Engineer"),
+                safe(req.getResumeType(), "ATS_CORPORATE"),
+                safe(req.getExperienceLevel(), "Not specified"),
+                safe(req.getTemplatePreference(), "PROFESSIONAL"),
+                safe(req.getCustomInstructions(), "Create a clean, ATS-optimized resume."),
+                safe(req.getFullName(), "Candidate"),
+                safe(req.getEmail(), ""),
+                safe(req.getPhone(), ""),
+                safe(req.getCity(), ""),
+                safe(req.getCountry(), ""),
+                safe(req.getLinkedinUrl(), ""),
+                safe(req.getGithubUrl(), ""),
+                safe(req.getPortfolioUrl(), ""),
+                skillsText,
+                safe(req.getEducationDetails(), "Not provided"),
+                safe(req.getExperienceDetails(), "None provided"),
+                safe(req.getProjectDetails(), "Not provided"),
+                safe(req.getCertificationDetails(), "None provided"),
+                safe(req.getLanguageDetails(), "English (Fluent)")
+        );
+
+        GeneratedFullResumeResponse generated = geminiClient.generateJson(SYSTEM, prompt, GeneratedFullResumeResponse.class);
+        sanitizeGeneratedResume(generated, req);
+        return generated;
+    }
+
+    private void sanitizeGeneratedResume(GeneratedFullResumeResponse res, GenerateFullResumeRequest req) {
+        if (res == null) return;
+        String preferred = req.getTemplatePreference() != null ? req.getTemplatePreference().toUpperCase() : "";
+        if (VALID_TEMPLATES.contains(preferred)) {
+            res.setRecommendedTemplate(preferred);
+        } else if (res.getRecommendedTemplate() == null || !VALID_TEMPLATES.contains(res.getRecommendedTemplate().toUpperCase())) {
+            res.setRecommendedTemplate("PROFESSIONAL");
+        } else {
+            res.setRecommendedTemplate(res.getRecommendedTemplate().toUpperCase());
+        }
+
+        if (res.getPersonalInfo() == null) {
+            res.setPersonalInfo(new GeneratedFullResumeResponse.PersonalInfoData());
+        }
+        var pi = res.getPersonalInfo();
+        if (req.getEmail() != null && !req.getEmail().isBlank()) pi.setEmail(req.getEmail().trim());
+        if (req.getPhone() != null && !req.getPhone().isBlank()) pi.setPhone(req.getPhone().trim());
+        if (req.getCity() != null && !req.getCity().isBlank()) pi.setCity(req.getCity().trim());
+        if (req.getCountry() != null && !req.getCountry().isBlank()) pi.setCountry(req.getCountry().trim());
+        pi.setLinkedinUrl(cleanHttpUrl(req.getLinkedinUrl() != null && !req.getLinkedinUrl().isBlank() ? req.getLinkedinUrl() : pi.getLinkedinUrl()));
+        pi.setGithubUrl(cleanHttpUrl(req.getGithubUrl() != null && !req.getGithubUrl().isBlank() ? req.getGithubUrl() : pi.getGithubUrl()));
+        pi.setPortfolioUrl(cleanHttpUrl(req.getPortfolioUrl() != null && !req.getPortfolioUrl().isBlank() ? req.getPortfolioUrl() : pi.getPortfolioUrl()));
+
+        if (res.getWorkExperiences() != null) {
+            res.getWorkExperiences().removeIf(w -> w == null || isBlank(w.getCompanyName()) || isBlank(w.getJobTitle()));
+            for (var w : res.getWorkExperiences()) {
+                if (w.getEmploymentType() == null || !VALID_JOB_TYPES.contains(w.getEmploymentType().toUpperCase())) {
+                    w.setEmploymentType("FULL_TIME");
+                } else {
+                    w.setEmploymentType(w.getEmploymentType().toUpperCase());
+                }
+                w.setStartDate(normalizeDate(w.getStartDate(), "2023-01-01"));
+                w.setEndDate(Boolean.TRUE.equals(w.getIsCurrentJob()) ? null : normalizeDate(w.getEndDate(), null));
+                if (w.getTechnologies() == null) w.setTechnologies(List.of());
+            }
+        }
+
+        if (res.getEducations() != null) {
+            res.getEducations().removeIf(e -> e == null || isBlank(e.getInstitutionName()) || isBlank(e.getDegree()));
+            for (var e : res.getEducations()) {
+                e.setStartDate(normalizeDate(e.getStartDate(), "2020-08-01"));
+                e.setEndDate(Boolean.TRUE.equals(e.getIsCurrentlyStudying()) ? null : normalizeDate(e.getEndDate(), "2024-05-01"));
+            }
+        }
+
+        if (res.getSkills() != null) {
+            res.getSkills().removeIf(s -> s == null || isBlank(s.getSkillName()));
+            for (var s : res.getSkills()) {
+                if (s.getProficiencyLevel() == null || !VALID_SKILL_LEVELS.contains(s.getProficiencyLevel().toUpperCase())) {
+                    s.setProficiencyLevel("INTERMEDIATE");
+                } else {
+                    s.setProficiencyLevel(s.getProficiencyLevel().toUpperCase());
+                }
+            }
+        }
+
+        if (res.getProjects() != null) {
+            res.getProjects().removeIf(p -> p == null || isBlank(p.getTitle()));
+            for (var p : res.getProjects()) {
+                p.setProjectUrl(cleanHttpUrl(p.getProjectUrl()));
+                p.setSourceCodeUrl(cleanHttpUrl(p.getSourceCodeUrl()));
+                if (p.getTechnologies() == null) p.setTechnologies(List.of());
+            }
+        }
+
+        if (res.getCertifications() != null) {
+            res.getCertifications().removeIf(c -> c == null || isBlank(c.getName()) || isBlank(c.getIssuingOrganization()));
+            for (var c : res.getCertifications()) {
+                c.setIssueDate(normalizeDate(c.getIssueDate(), LocalDate.now().toString()));
+                c.setCredentialUrl(cleanHttpUrl(c.getCredentialUrl()));
+            }
+        }
+
+        if (res.getLanguages() != null) {
+            res.getLanguages().removeIf(l -> l == null || isBlank(l.getLanguageName()));
+            for (var l : res.getLanguages()) {
+                if (l.getProficiency() == null || !VALID_LANG_LEVELS.contains(l.getProficiency().toUpperCase())) {
+                    l.setProficiency("PROFESSIONAL");
+                } else {
+                    l.setProficiency(l.getProficiency().toUpperCase());
+                }
+            }
+        }
+    }
+
+    private String safe(String val, String fallback) {
+        return (val != null && !val.isBlank()) ? val.trim() : fallback;
+    }
+
+    private boolean isBlank(String val) {
+        return val == null || val.isBlank();
+    }
+
+    private String cleanHttpUrl(String url) {
+        if (url == null || url.isBlank()) return null;
+        String trimmed = url.trim();
+        return (trimmed.startsWith("http://") || trimmed.startsWith("https://")) ? trimmed : null;
+    }
+
+    private String normalizeDate(String raw, String fallback) {
+        if (raw == null || raw.isBlank()) return fallback;
+        String s = raw.trim();
+        if (s.matches("^\\d{4}-\\d{2}-\\d{2}$")) return s;
+        if (s.matches("^\\d{4}-\\d{2}$")) return s + "-01";
+        if (s.matches("^\\d{4}$")) return s + "-01-01";
+        return fallback;
     }
 }

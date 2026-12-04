@@ -9,10 +9,12 @@ import com.noir.job.dto.request.UpdateResumeRequest;
 import com.noir.job.dto.response.ResumeResponse;
 import com.noir.job.entity.*;
 import com.noir.job.entity.embeddable.PersonalInfo;
+import com.noir.job.exception.ResumeException;
 import com.noir.job.mapper.ResumeMapper;
 import com.noir.job.repository.*;
 import com.noir.job.service.ResumeService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -62,10 +64,10 @@ public class ResumeServiceImpl implements ResumeService {
     public ResumeResponse uploadResume(Long candidateId, MultipartFile file, String title,
                                        ResumeVisibility visibility, Boolean isDefault) {
         if (file == null || file.isEmpty()) {
-            throw new IllegalArgumentException("Please select a resume file to upload");
+            throw new ResumeException("Please select a resume file to upload");
         }
         if (file.getSize() > MAX_FILE_SIZE_BYTES) {
-            throw new IllegalArgumentException("Resume file must not exceed 10 MB");
+            throw new ResumeException("Resume file must not exceed 10 MB");
         }
 
         String rawName = file.getOriginalFilename();
@@ -74,7 +76,7 @@ public class ResumeServiceImpl implements ResumeService {
                 : "resume.pdf";
         String ext = extractExtension(cleanFileName);
         if (!ALLOWED_EXTENSIONS.contains(ext)) {
-            throw new IllegalArgumentException("Only PDF, DOC, and DOCX files are supported");
+            throw new ResumeException("Only PDF, DOC, and DOCX files are supported");
         }
 
         clearDefaultIfRequested(candidateId, isDefault);
@@ -110,7 +112,7 @@ public class ResumeServiceImpl implements ResumeService {
                     .build();
             uploadedResumeFileRepository.save(storedFile);
         } catch (IOException ex) {
-            throw new IllegalStateException("Failed to read uploaded resume file", ex);
+            throw new ResumeException("Failed to read uploaded resume file", HttpStatus.INTERNAL_SERVER_ERROR);
         }
 
         return buildFullResponse(resume);
@@ -297,7 +299,41 @@ public class ResumeServiceImpl implements ResumeService {
         List<Language> languages = languageRepository
                 .findByResume_IdOrderByDisplayOrderAsc(resume.getId());
 
+        int score = computeCompletionScore(
+                resume, workExperiences, educations, skills, projects, certifications);
+        if (!Integer.valueOf(score).equals(resume.getCompletionScore())) {
+            resume.setCompletionScore(score);
+            resumeRepository.save(resume);
+        }
+
         return ResumeMapper.toResponse(resume, workExperiences, educations, skills,
                 projects, certifications, awards, languages);
+    }
+
+    private int computeCompletionScore(Resume resume,
+                                       List<WorkExperience> workExperiences,
+                                       List<Education> educations,
+                                       List<ResumeSkill> skills,
+                                       List<Project> projects,
+                                       List<Certification> certifications) {
+        if ((resume.getUploadedFileUrl() != null && !resume.getUploadedFileUrl().isBlank())
+                || (resume.getUploadedFileName() != null && !resume.getUploadedFileName().isBlank())) {
+            return 100;
+        }
+        int score = 0;
+        PersonalInfo pi = resume.getPersonalInfo();
+        if (pi != null) {
+            if ((pi.getFirstName() != null && !pi.getFirstName().isBlank())
+                    || (pi.getLastName() != null && !pi.getLastName().isBlank())) score += 10;
+            if (pi.getEmail() != null && !pi.getEmail().isBlank()) score += 5;
+            if (pi.getHeadline() != null && !pi.getHeadline().isBlank()) score += 5;
+        }
+        if (resume.getSummary() != null && !resume.getSummary().isBlank()) score += 15;
+        if (workExperiences != null && !workExperiences.isEmpty()) score += 20;
+        if (educations != null && !educations.isEmpty()) score += 15;
+        if (skills != null && skills.size() >= 2) score += 15;
+        if (projects != null && !projects.isEmpty()) score += 10;
+        if (certifications != null && !certifications.isEmpty()) score += 5;
+        return Math.min(score, 100);
     }
 }

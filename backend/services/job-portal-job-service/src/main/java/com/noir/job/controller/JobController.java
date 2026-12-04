@@ -95,7 +95,7 @@ public class JobController {
      */
     @PostMapping("/search")
     public ResponseEntity<List<JobResponse>> aiSearch(
-            @RequestBody @Valid AiSearchRequest req) {
+            @RequestBody @Valid AiSearchRequest req) throws JobException {
         return ResponseEntity.ok(jobService.aiSearch(req));
     }
 

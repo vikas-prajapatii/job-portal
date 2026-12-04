@@ -156,14 +156,8 @@ public class JobServiceImpl implements JobService {
     }
 
     @Override
-    public List<JobResponse> aiSearch(AiSearchRequest req) {
-        // TODO: implement semantic search using vector embeddings
-        // Steps when ready:
-        //   1. Call an embedding model to convert req.getQuery() into a vector
-        //   2. Run similarity search against stored job embeddings (pgvector / Pinecone / etc.)
-        //   3. Apply req.getJobType() / workMode / location as post-filters
-        //   4. Return ranked JobResponse list
-        throw new UnsupportedOperationException("AI search is not yet implemented");
+    public List<JobResponse> aiSearch(AiSearchRequest req) throws JobException {
+        throw new JobException("AI search is not yet implemented");
     }
 
     @Override
