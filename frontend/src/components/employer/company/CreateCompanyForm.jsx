@@ -11,7 +11,7 @@ import {
 import { createCompany } from "@/store/company/companyThunk"
 
 const COMPANY_SIZES  = ["MICRO", "SMALL", "MEDIUM", "LARGE", "ENTERPRISE"]
-const COMPANY_TYPES  = ["STARTUP", "PRIVATE", "PUBLIC_LISTED", "GOVERNMENT", "NON_PROFIT", "EDUCATIONAL", "SELF_EMPLOYED"]
+const COMPANY_TYPES  = ["STARTUP", "PRIVATE", "PUBLIC_LISTED", "GOVERNMENT", "NON_PROFIT", "EDUCATION", "SELF_EMPLOYED"]
 const INDUSTRY_TYPES = [
   "TECHNOLOGY", "FINANCE_BANKING", "HEALTHCARE", "EDUCATION", "MANUFACTURING",
   "RETAIL_ECOMMERCE", "HOSPITALITY_TOURISM", "REAL_ESTATE", "MEDIA_ENTERTAINMENT",
@@ -52,18 +52,18 @@ export default function CreateCompanyForm({ isActionLoading }) {
   return (
     <div className="mx-auto max-w-lg">
       <div className="flex flex-col items-center text-center mb-8">
-        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-blue-50 mb-4">
-          <Building2 className="h-8 w-8 text-brand" />
+        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-indigo-500/15 border border-indigo-500/30 mb-4">
+          <Building2 className="h-8 w-8 text-indigo-400" />
         </div>
-        <h2 className="text-2xl font-bold text-slate-900">Set up your company</h2>
-        <p className="mt-2 text-sm text-slate-500 max-w-sm">
+        <h2 className="text-2xl font-bold text-foreground">Set up your company</h2>
+        <p className="mt-2 text-sm text-muted-foreground max-w-sm">
           Create your company profile to start posting jobs and attracting top talent.
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="rounded-xl border border-slate-200 bg-white p-6 space-y-5 shadow-sm">
+      <form onSubmit={handleSubmit} className="rounded-xl border border-border bg-card p-6 space-y-5 shadow-sm">
         <div className="space-y-1.5">
-          <Label className="text-xs font-semibold text-slate-600">
+          <Label className="text-xs font-semibold text-muted-foreground">
             Company Name <span className="text-red-500">*</span>
           </Label>
           <Input
@@ -72,17 +72,16 @@ export default function CreateCompanyForm({ isActionLoading }) {
             placeholder="Acme Corp"
             maxLength={150}
             required
-            className="border-slate-200"
           />
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="space-y-1.5">
-            <Label className="text-xs font-semibold text-slate-600">
+            <Label className="text-xs font-semibold text-muted-foreground">
               Size <span className="text-red-500">*</span>
             </Label>
             <Select value={form.companySize} onValueChange={setSelect("companySize")}>
-              <SelectTrigger className="border-slate-200 text-sm">
+              <SelectTrigger className="text-sm">
                 <SelectValue placeholder="Select" />
               </SelectTrigger>
               <SelectContent>
@@ -92,11 +91,11 @@ export default function CreateCompanyForm({ isActionLoading }) {
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs font-semibold text-slate-600">
+            <Label className="text-xs font-semibold text-muted-foreground">
               Type <span className="text-red-500">*</span>
             </Label>
             <Select value={form.companyType} onValueChange={setSelect("companyType")}>
-              <SelectTrigger className="border-slate-200 text-sm">
+              <SelectTrigger className="text-sm">
                 <SelectValue placeholder="Select" />
               </SelectTrigger>
               <SelectContent>

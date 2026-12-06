@@ -21,4 +21,6 @@ public class ScreeningScoreResponse {
     private List<String> strengths;
     private List<String> concerns;
     private String summary;
+    private String selectionDecision;
+    private String decisionReason;
 }

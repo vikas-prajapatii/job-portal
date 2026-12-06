@@ -100,6 +100,66 @@ export const toggleStar = createAsyncThunk(
   }
 )
 
+// ── AI Re-screening ───────────────────────────────────────────────────────────
+
+export const rescreenApplication = createAsyncThunk(
+  "application/rescreenOne",
+  async (id, { rejectWithValue }) => {
+    try {
+      const { data } = await api.post(`/api/applications/${id}/rescreen`)
+      return data
+    } catch (err) {
+      return rejectWithValue(err.response?.data?.message || "Failed to re-screen application")
+    }
+  }
+)
+
+export const rescreenApplicationWithFile = createAsyncThunk(
+  "application/rescreenOneFile",
+  async ({ id, file }, { rejectWithValue }) => {
+    try {
+      const formData = new FormData()
+      formData.append("file", file)
+      const { data } = await api.post(`/api/applications/${id}/rescreen-file`, formData)
+      return data
+    } catch (err) {
+      return rejectWithValue(err.response?.data?.message || "Failed to screen uploaded resume")
+    }
+  }
+)
+
+export const rescreenCompanyApplications = createAsyncThunk(
+  "application/rescreenCompany",
+  async (_, { rejectWithValue }) => {
+    try {
+      const { data } = await api.post(`/api/applications/company/rescreen`)
+      return data
+    } catch (err) {
+      return rejectWithValue(err.response?.data?.message || "Failed to re-screen applications")
+    }
+  }
+)
+
+export const screenResumeManually = createAsyncThunk(
+  "application/screenResumeManually",
+  async ({ file, jobTitle, jobType, experienceLevel, jobDescription, requiredSkills = [], responsibilities }, { rejectWithValue }) => {
+    try {
+      const formData = new FormData()
+      formData.append("file", file)
+      formData.append("jobTitle", jobTitle.trim())
+      if (jobType?.trim()) formData.append("jobType", jobType.trim())
+      if (experienceLevel?.trim()) formData.append("experienceLevel", experienceLevel.trim())
+      if (jobDescription?.trim()) formData.append("jobDescription", jobDescription.trim())
+      if (responsibilities?.trim()) formData.append("responsibilities", responsibilities.trim())
+      requiredSkills.forEach(s => { if (s?.trim()) formData.append("requiredSkills", s.trim()) })
+      const { data } = await api.post("/api/ai/application/screening-score-file", formData)
+      return data.data
+    } catch (err) {
+      return rejectWithValue(err.response?.data?.message || "Failed to screen resume")
+    }
+  }
+)
+
 // ── Notes ─────────────────────────────────────────────────────────────────────
 
 export const addNote = createAsyncThunk(

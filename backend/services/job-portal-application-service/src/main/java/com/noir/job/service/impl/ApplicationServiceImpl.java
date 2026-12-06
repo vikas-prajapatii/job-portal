@@ -26,11 +26,18 @@ import com.noir.job.repository.ApplicationSpecification;
 import com.noir.job.repository.ApplicationStatusHistoryRepository;
 import com.noir.job.service.ApplicationService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import org.springframework.data.domain.Sort;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
@@ -268,6 +275,99 @@ public class ApplicationServiceImpl implements ApplicationService {
         List<ApplicationScreening> screenings = screeningRepository.findByApplicationIdIn(applicationIds);
         screenings.forEach(s -> s.setIsStale(true));
         screeningRepository.saveAll(screenings);
+    }
+
+    @Override
+    @Transactional
+    public ApplicationResponse rescreenApplication(Long applicationId, Long employerId)
+            throws ResourceNotFoundException, ApplicationException {
+        Application application = getApplicationEntity(applicationId);
+        assertEmployer(application, employerId);
+        screeningService.screenNow(application);
+        return buildFullResponse(getApplicationEntity(applicationId));
+    }
+
+    @Override
+    @Transactional
+    public ApplicationResponse rescreenApplicationWithFile(Long applicationId, Long employerId, MultipartFile file)
+            throws ResourceNotFoundException, ApplicationException {
+        if (file == null || file.isEmpty()) {
+            throw new ApplicationException("Please upload a resume file to screen");
+        }
+        Application application = getApplicationEntity(applicationId);
+        assertEmployer(application, employerId);
+        byte[] bytes;
+        try {
+            bytes = file.getBytes();
+        } catch (IOException ex) {
+            throw new ApplicationException("Failed to read uploaded resume file");
+        }
+        screeningService.screenWithManualFile(application, file.getOriginalFilename(), bytes);
+        return buildFullResponse(getApplicationEntity(applicationId));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ResumeResponse getCandidateResume(Long applicationId, Long employerId)
+            throws ResourceNotFoundException, ApplicationException {
+        Application application = getApplicationEntity(applicationId);
+        assertEmployer(application, employerId);
+        return resumeClient.getResumeById(application.getResumeId(), application.getCandidateId());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ResponseEntity<byte[]> getCandidateResumeFile(Long applicationId, Long employerId, boolean download)
+            throws ResourceNotFoundException, ApplicationException {
+        Application application = getApplicationEntity(applicationId);
+        assertEmployer(application, employerId);
+        ResumeResponse resume = resumeClient.getResumeById(application.getResumeId(), application.getCandidateId());
+        if (resume.getUploadedFileUrl() == null || resume.getUploadedFileUrl().isBlank()) {
+            throw new ResourceNotFoundException("No uploaded document found for this resume");
+        }
+        ResponseEntity<byte[]> fileResp = resumeClient.getResumeFile(
+                application.getResumeId(), application.getCandidateId());
+        byte[] bytes = fileResp != null ? fileResp.getBody() : null;
+        if (bytes == null || bytes.length == 0) {
+            throw new ResourceNotFoundException("Resume file content is unavailable");
+        }
+        MediaType contentType = (fileResp.getHeaders().getContentType() != null)
+                ? fileResp.getHeaders().getContentType()
+                : MediaType.APPLICATION_PDF;
+        String fileName = (resume.getUploadedFileName() != null && !resume.getUploadedFileName().isBlank())
+                ? resume.getUploadedFileName()
+                : "candidate-resume.pdf";
+        ContentDisposition disposition = (download ? ContentDisposition.attachment() : ContentDisposition.inline())
+                .filename(fileName, StandardCharsets.UTF_8)
+                .build();
+        return ResponseEntity.ok()
+                .contentType(contentType)
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                .contentLength(bytes.length)
+                .body(bytes);
+    }
+
+    @Override
+    public List<ApplicationResponse> rescreenCompanyApplications(Long employerId)
+            throws ResourceNotFoundException {
+        Long companyId = companyClient.getMyCompany(employerId).getId();
+        List<Application> apps = applicationRepository.findAll(
+                ApplicationSpecification.forCompanyWithFilters(
+                        companyId, null, null, null, null, null, null, null, null, null
+                ),
+                Sort.by(Sort.Direction.DESC, "appliedAt")
+        );
+        for (Application app : apps) {
+            if (app.getStatus() == ApplicationStatus.WITHDRAWN) continue;
+            try {
+                screeningService.screenNow(app);
+            } catch (Exception ignored) {
+                // Keep batch resilient if one application fails
+            }
+        }
+        return apps.stream()
+                .map(a -> buildFullResponse(applicationRepository.findById(a.getId()).orElse(a)))
+                .collect(Collectors.toList());
     }
 
     // ── Private utilities ─────────────────────────────────────────────────────

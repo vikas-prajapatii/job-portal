@@ -24,6 +24,8 @@ public class ApplicationScreeningResponse {
     private Integer experienceMatchScore;
     private Integer educationMatchScore;
     private AiShortlistStatus shortlistStatus;
+    private String selectionDecision;
+    private String decisionReason;
 
     private String summary;
     private List<String> matchedSkills;

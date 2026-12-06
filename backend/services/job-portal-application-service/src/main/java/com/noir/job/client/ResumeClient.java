@@ -10,11 +10,13 @@ import org.springframework.web.bind.annotation.RequestHeader;
 @FeignClient(name = "job-portal-resume-service")
 public interface ResumeClient {
 
-//    @GetMapping("/api/resumes/{id}")
-//    ResumeResponse getResumeById(@PathVariable("id") Long id);
-
     @GetMapping("/api/resumes/{resumeId}")
     ResumeResponse getResumeById(
             @PathVariable Long resumeId,
             @RequestHeader("X-User-Id") Long candidateId);
+
+    @GetMapping("/api/resumes/{resumeId}/file")
+    ResponseEntity<byte[]> getResumeFile(
+            @PathVariable Long resumeId,
+            @RequestHeader("X-User-Id") Long requesterId);
 }

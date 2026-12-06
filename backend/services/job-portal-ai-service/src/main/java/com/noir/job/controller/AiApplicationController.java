@@ -45,6 +45,20 @@ public class AiApplicationController {
         return ResponseEntity.ok(ApiResponse.success("Candidate screened", response));
     }
 
+    @PostMapping(value = "/screening-score-file", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<ScreeningScoreResponse>> scoreCandidateFromFile(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam("jobTitle") @NotBlank(message = "Job title is required") String jobTitle,
+            @RequestParam(value = "jobType", required = false) String jobType,
+            @RequestParam(value = "experienceLevel", required = false) String experienceLevel,
+            @RequestParam(value = "jobDescription", required = false) String jobDescription,
+            @RequestParam(value = "requiredSkills", required = false) List<String> requiredSkills,
+            @RequestParam(value = "responsibilities", required = false) String responsibilities) {
+        ScreeningScoreResponse response = applicationAiService.scoreCandidateFromFile(
+                file, jobTitle, jobType, experienceLevel, jobDescription, requiredSkills, responsibilities);
+        return ResponseEntity.ok(ApiResponse.success("Candidate screened", response));
+    }
+
 
 
     @PostMapping("/skills-gap")

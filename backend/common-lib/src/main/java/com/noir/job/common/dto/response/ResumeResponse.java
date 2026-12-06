@@ -24,6 +24,7 @@ public class ResumeResponse {
     private ResumeTemplate template;
     private ResumeVisibility visibility;
     private Boolean isDefault;
+    private PersonalInfoResponse personalInfo;
     private String summary;
     private String uploadedFileUrl;
     private String uploadedFileName;
@@ -35,4 +36,8 @@ public class ResumeResponse {
     private List<ResumeSkillResponse> skills;
     private List<WorkExperienceResponse> workExperiences;
     private List<EducationResponse> educations;
+    private List<ProjectResponse> projects;
+    private List<CertificationResponse> certifications;
+    private List<AwardResponse> awards;
+    private List<LanguageResponse> languages;
 }

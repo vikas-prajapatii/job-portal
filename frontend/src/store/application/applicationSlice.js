@@ -3,6 +3,7 @@ import {
   fetchCompanyApplications, fetchJobApplications, fetchApplicationById,
   fetchMyApplications, submitApplication, withdrawApplication,
   updateApplicationStatus, markAsRead, toggleStar,
+  rescreenApplication, rescreenApplicationWithFile, rescreenCompanyApplications,
   addNote, deleteNote,
   scheduleInterview, updateInterview, cancelInterview,
 } from "./applicationThunk"
@@ -31,6 +32,7 @@ const applicationSlice = createSlice({
     currentApplication: null,   // ApplicationResponse (full)
     isLoading: false,
     isActionLoading: false,
+    isRescreening: false,
     error: null,
     actionError: null,
   },
@@ -164,6 +166,29 @@ const applicationSlice = createSlice({
         if (s.currentApplication?.id === payload.id) s.currentApplication = payload
       })
       .addCase(withdrawApplication.rejected,  (s, { payload }) => { s.isActionLoading = false; s.actionError = payload })
+
+    // ── rescreenApplication & rescreenCompanyApplications ────────────────────
+    builder
+      .addCase(rescreenApplication.pending,   s => { s.isRescreening = true; s.actionError = null })
+      .addCase(rescreenApplication.fulfilled, (s, { payload }) => {
+        s.isRescreening = false
+        replaceInList(s.applications, payload)
+        if (s.currentApplication?.id === payload.id) s.currentApplication = payload
+      })
+      .addCase(rescreenApplication.rejected,  (s, { payload }) => { s.isRescreening = false; s.actionError = payload })
+      .addCase(rescreenApplicationWithFile.pending,   s => { s.isRescreening = true; s.actionError = null })
+      .addCase(rescreenApplicationWithFile.fulfilled, (s, { payload }) => {
+        s.isRescreening = false
+        replaceInList(s.applications, payload)
+        if (s.currentApplication?.id === payload.id) s.currentApplication = payload
+      })
+      .addCase(rescreenApplicationWithFile.rejected,  (s, { payload }) => { s.isRescreening = false; s.actionError = payload })
+      .addCase(rescreenCompanyApplications.pending,   s => { s.isRescreening = true; s.actionError = null })
+      .addCase(rescreenCompanyApplications.fulfilled, (s, { payload }) => {
+        s.isRescreening = false
+        s.applications = payload
+      })
+      .addCase(rescreenCompanyApplications.rejected,  (s, { payload }) => { s.isRescreening = false; s.actionError = payload })
   },
 })
 

@@ -36,17 +36,27 @@ public final class ResumeTextExtractor {
             throw new ResumeAnalysisException("Resume file must not exceed 10 MB");
         }
 
-        String fileName = sanitizeFileName(file.getOriginalFilename());
-        String ext = extractExtension(fileName);
-        if (!ALLOWED_EXTENSIONS.contains(ext)) {
-            throw new ResumeAnalysisException("Only PDF, DOC, DOCX, and TXT files are supported");
-        }
-
         byte[] bytes;
         try {
             bytes = file.getBytes();
         } catch (IOException ex) {
             throw new ResumeAnalysisException("Failed to read uploaded resume file");
+        }
+        return extract(bytes, file.getOriginalFilename());
+    }
+
+    public static String extract(byte[] bytes, String originalFilename) {
+        if (bytes == null || bytes.length == 0) {
+            throw new ResumeAnalysisException("Please upload a resume file to analyze");
+        }
+        if (bytes.length > MAX_FILE_SIZE_BYTES) {
+            throw new ResumeAnalysisException("Resume file must not exceed 10 MB");
+        }
+
+        String fileName = sanitizeFileName(originalFilename);
+        String ext = extractExtension(fileName);
+        if (!ALLOWED_EXTENSIONS.contains(ext)) {
+            throw new ResumeAnalysisException("Only PDF, DOC, DOCX, and TXT files are supported");
         }
 
         String rawText = switch (ext) {

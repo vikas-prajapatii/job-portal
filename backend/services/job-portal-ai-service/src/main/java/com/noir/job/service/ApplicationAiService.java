@@ -87,58 +87,116 @@ public class ApplicationAiService {
 
 
     public ScreeningScoreResponse scoreCandidate(ScreeningScoreRequest req) {
-        String requiredSkills = req.getRequiredSkills() != null
+        String requiredSkills = req.getRequiredSkills() != null && !req.getRequiredSkills().isEmpty()
                 ? String.join(", ", req.getRequiredSkills()) : "Not specified";
-        String candidateSkills = req.getCandidateSkills() != null
-                ? String.join(", ", req.getCandidateSkills()) : "Not specified";
-        String candidateExp = req.getCandidateExperience() != null
-                ? String.join("; ", req.getCandidateExperience()) : "Not provided";
+        String candidateSkills = req.getCandidateSkills() != null && !req.getCandidateSkills().isEmpty()
+                ? String.join(", ", req.getCandidateSkills()) : "See full resume content and projects below";
+        String candidateExp = req.getCandidateExperience() != null && !req.getCandidateExperience().isEmpty()
+                ? String.join("; ", req.getCandidateExperience()) : "Not specified (check projects and full resume content)";
         String candidateEdu = req.getCandidateEducation() != null && !req.getCandidateEducation().isEmpty()
-                ? String.join("; ", req.getCandidateEducation()) : "Not provided";
+                ? String.join("; ", req.getCandidateEducation()) : "See full resume content";
+        String candidateProjects = req.getCandidateProjects() != null && !req.getCandidateProjects().isEmpty()
+                ? String.join("\n  - ", req.getCandidateProjects()) : "See full resume content";
+        String candidateCerts = req.getCandidateCertifications() != null && !req.getCandidateCertifications().isEmpty()
+                ? String.join("; ", req.getCandidateCertifications()) : "None listed";
+        String jobDescription = req.getJobDescription() != null && !req.getJobDescription().isBlank()
+                ? truncate(req.getJobDescription(), 4000) : "Not provided";
+        String jobRequirements = req.getJobRequirements() != null && !req.getJobRequirements().isBlank()
+                ? truncate(req.getJobRequirements(), 2500) : "Not provided";
+        String resumeContent = req.getResumeContent() != null && !req.getResumeContent().isBlank()
+                ? truncate(req.getResumeContent(), 12000) : "Not provided";
+        String jobType = req.getJobType() != null && !req.getJobType().isBlank()
+                ? req.getJobType().trim() : "Not specified";
+        String experienceLevel = req.getExperienceLevel() != null && !req.getExperienceLevel().isBlank()
+                ? req.getExperienceLevel().trim() : "Not specified";
 
         String prompt = """
-                Score this job application based on how well the candidate matches the requirements.
+                Score this job application objectively based on how well the candidate matches the requirements.
 
                 Job Requirements:
                 - Title: %s
-                - Experience Level Required: %s
+                - Job Type (AUTHORITATIVE): %s
+                - Experience Level Required (AUTHORITATIVE): %s
                 - Required Skills: %s
                 - Key Responsibilities: %s
+                - Stated Requirements: %s
+                - Job Description:
+                %s
 
                 Candidate Profile:
                 - Professional Summary: %s
-                - Skills: %s
+                - Listed Skills: %s
                 - Work Experience: %s
+                - Projects:
+                  - %s
+                - Certifications: %s
                 - Education: %s
+                - Full Resume Text (uploaded PDF/document or compiled profile):
+                %s
 
                 Respond with ONLY this JSON (no explanation, no markdown):
                 {
                   "score": 85,
                   "skillsMatchScore": 90,
                   "experienceMatchScore": 80,
-                  "educationMatchScore": 75,
+                  "educationMatchScore": 85,
                   "matchedSkills": ["skill1", "skill2"],
                   "missingSkills": ["skill3"],
                   "strengths": ["strength1", "strength2"],
                   "concerns": ["concern1"],
-                  "summary": "2-3 sentence honest assessment of this candidate's fit"
+                  "selectionDecision": "SELECTED | NEEDS_REVIEW | NOT_SELECTED",
+                  "decisionReason": "Clear 2-4 sentence explanation explicitly stating WHY this resume was selected (citing concrete matching skills, projects, and experience) OR WHY this resume was NOT selected (citing the exact missing skills, experience gaps, or role mismatches).",
+                  "summary": "2-3 sentence honest executive summary of this candidate's fit"
                 }
 
-                Score scale: 0-100 where 100 is a perfect match.
-                skillsMatchScore: how well candidate skills match required skills (0-100).
-                experienceMatchScore: how well candidate experience matches required level (0-100).
-                educationMatchScore: how well candidate education fits the role — use the actual education provided, not a guess (0-100).
-                score: overall weighted match considering all factors. Be objective and fair.
+                CRITICAL SENIORITY & SCORING RULES (0-100):
+                - AUTHORITATIVE SENIORITY: Always obey `Job Type` and `Experience Level Required` ABOVE any conflicting or boilerplate seniority wording inside `Job Description` (for example, if Job Type is INTERNSHIP or Experience Level is ENTRY_LEVEL/JUNIOR, treat the role strictly as an Internship / Entry-Level / Junior opening even if generic job description text mentions "Senior" or "4-8 years").
+                - INTERNSHIP / ENTRY_LEVEL / JUNIOR EVALUATION: When Job Type is INTERNSHIP or Experience Level is ENTRY_LEVEL or JUNIOR, do NOT expect multi-year corporate work experience and do NOT penalize college students, undergraduates, or freshers for graduating in the future or lacking full-time job experience. Evaluate their hands-on technical projects, microservices/applications built, internships, coding practice, and coursework directly as practical experience.
+                - ALWAYS examine Listed Skills, Projects, Work Experience, AND Full Resume Text together. Many resumes (especially uploaded PDFs) contain all skills, projects, and education inside Full Resume Text rather than Listed Skills.
+                - skillsMatchScore: evaluate how well skills found anywhere in the candidate's resume/projects/skills match Required Skills (count equivalent technologies, e.g., Spring/Spring Boot, Kafka/Apache Kafka, PostgreSQL/SQL).
+                - experienceMatchScore: evaluate BOTH formal work experience AND hands-on technical projects, microservices/systems built, internships, and problem-solving track record described in Projects or Full Resume Text calibrated to the authoritative `Job Type` & `Experience Level Required`.
+                - educationMatchScore: evaluate actual degree/education found in Education or Full Resume Text.
+                - selectionDecision: "SELECTED" when score >= 75 (strong skill + project/experience alignment for this level), "NEEDS_REVIEW" when score is 50-74 (partial alignment with reviewable gaps), "NOT_SELECTED" when score < 50 (major required skills/domain missing).
+                - decisionReason: MUST directly explain why the resume was selected or not selected for THIS authoritative Job Type and Experience Level, referencing specific skills and project/work evidence from the resume.
+                - score: overall weighted match calibrated fairly against the authoritative Job Type and Experience Level.
                 """.formatted(
                 req.getJobTitle() != null ? req.getJobTitle() : "Not specified",
-                req.getExperienceLevel() != null ? req.getExperienceLevel() : "Not specified",
+                jobType,
+                experienceLevel,
                 requiredSkills,
                 req.getResponsibilities() != null ? req.getResponsibilities() : "Not provided",
-                req.getCandidateSummary() != null ? req.getCandidateSummary() : "Not provided",
-                candidateSkills, candidateExp, candidateEdu
+                jobRequirements,
+                jobDescription,
+                req.getCandidateSummary() != null ? req.getCandidateSummary() : "See full resume content",
+                candidateSkills,
+                candidateExp,
+                candidateProjects,
+                candidateCerts,
+                candidateEdu,
+                resumeContent
         );
 
         return geminiClient.generateJson(SYSTEM, prompt, ScreeningScoreResponse.class);
+    }
+
+    public ScreeningScoreResponse scoreCandidateFromFile(
+            MultipartFile file,
+            String jobTitle,
+            String jobType,
+            String experienceLevel,
+            String jobDescription,
+            List<String> requiredSkills,
+            String responsibilities) {
+        String extractedText = ResumeTextExtractor.extract(file);
+        ScreeningScoreRequest req = new ScreeningScoreRequest();
+        req.setJobTitle(jobTitle);
+        req.setJobType(jobType);
+        req.setExperienceLevel(experienceLevel);
+        req.setJobDescription(jobDescription);
+        req.setRequiredSkills(requiredSkills);
+        req.setResponsibilities(responsibilities);
+        req.setResumeContent(extractedText);
+        return scoreCandidate(req);
     }
 
 

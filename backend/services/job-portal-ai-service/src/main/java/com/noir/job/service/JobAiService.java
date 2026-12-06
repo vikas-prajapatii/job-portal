@@ -40,6 +40,10 @@ public class JobAiService {
 
     public AiTextResponse generateJobDescription(JobDescriptionRequest req) {
         String skills = req.getSkills() != null ? String.join(", ", req.getSkills()) : "Not specified";
+        String experienceLevel = req.getExperienceLevel() != null ? req.getExperienceLevel() : "Not specified";
+        String jobType = req.getJobType() != null ? req.getJobType() : "Not specified";
+        String seniorityRule = seniorityGuidance(jobType, experienceLevel);
+
         String prompt = """
                 Write a comprehensive, engaging, and inclusive job description.
 
@@ -52,15 +56,18 @@ public class JobAiService {
                 - Category: %s
                 - Additional Context: %s
 
+                Seniority Alignment Rule (STRICT):
+                %s
+
                 Format the response in clean markdown with EXACTLY these sections:
                 ## About the Role
-                [2-3 compelling sentences describing the role and its impact]
+                [2-3 compelling sentences describing the role and its impact, strictly matching the Experience Level and Job Type above]
 
                 ## Key Responsibilities
-                - [6 specific, action-oriented bullet points]
+                - [6 specific, action-oriented bullet points matched to this seniority level]
 
                 ## Requirements
-                - [5-6 must-have qualifications and skills]
+                - [5-6 must-have qualifications and skills realistic for this exact Experience Level and Job Type]
 
                 ## Nice to Have
                 - [3-4 bonus qualifications]
@@ -71,11 +78,12 @@ public class JobAiService {
                 Do NOT include placeholder company names.
                 """.formatted(
                 req.getTitle(), skills,
-                req.getExperienceLevel() != null ? req.getExperienceLevel() : "Not specified",
-                req.getJobType() != null ? req.getJobType() : "Not specified",
+                experienceLevel,
+                jobType,
                 req.getWorkMode() != null ? req.getWorkMode() : "Not specified",
                 req.getCategory() != null ? req.getCategory() : "Not specified",
-                req.getAdditionalContext() != null ? req.getAdditionalContext() : "None"
+                req.getAdditionalContext() != null ? req.getAdditionalContext() : "None",
+                seniorityRule
         );
 
         return AiTextResponse.builder()
@@ -85,12 +93,20 @@ public class JobAiService {
 
     // ==================== Phase 1: Job Requirements Auto-fill ====================
 
-    public AiTextResponse generateJobRequirements(String title, String category) {
+    public AiTextResponse generateJobRequirements(String title, String category,
+                                                  String experienceLevel, String jobType) {
+        String exp = experienceLevel != null ? experienceLevel : "Not specified";
+        String type = jobType != null ? jobType : "Not specified";
         String prompt = """
                 Generate professional job requirements and responsibilities for this role.
 
                 Job Title: %s
                 Category: %s
+                Job Type: %s
+                Experience Level: %s
+
+                Seniority Alignment Rule (STRICT):
+                %s
 
                 Format in markdown:
                 ## Responsibilities
@@ -100,7 +116,8 @@ public class JobAiService {
                 - [5 specific bullet points]
 
                 Keep it concise and ATS-friendly.
-                """.formatted(title, category != null ? category : "General");
+                """.formatted(title, category != null ? category : "General", type, exp,
+                seniorityGuidance(type, exp));
 
         return AiTextResponse.builder()
                 .content(geminiClient.generateText(SYSTEM, prompt))
@@ -142,12 +159,20 @@ public class JobAiService {
 
     // ==================== Responsibilities Auto-fill ====================
 
-    public AiTextResponse generateJobResponsibilities(String title, String category) {
+    public AiTextResponse generateJobResponsibilities(String title, String category,
+                                                       String experienceLevel, String jobType) {
+        String exp = experienceLevel != null ? experienceLevel : "Not specified";
+        String type = jobType != null ? jobType : "Not specified";
         String prompt = """
                 Generate 6 specific, action-oriented job responsibilities for this role.
 
                 Job Title: %s
                 Category: %s
+                Job Type: %s
+                Experience Level: %s
+
+                Seniority Alignment Rule (STRICT):
+                %s
 
                 Return ONLY a plain bullet list (no headings, no markdown headers):
                 - [responsibility 1]
@@ -155,11 +180,23 @@ public class JobAiService {
                 ...
 
                 Keep each bullet concise (under 15 words), start with a strong action verb.
-                """.formatted(title, category != null ? category : "General");
+                """.formatted(title, category != null ? category : "General", type, exp,
+                seniorityGuidance(type, exp));
 
         return AiTextResponse.builder()
                 .content(geminiClient.generateText(SYSTEM, prompt))
                 .build();
+    }
+
+    private static String seniorityGuidance(String jobType, String experienceLevel) {
+        String combined = (jobType + " " + experienceLevel).toUpperCase();
+        if (combined.contains("INTERN") || combined.contains("ENTRY")) {
+            return "This is an INTERNSHIP / ENTRY-LEVEL role for students, freshers, or early-career candidates. Do NOT write 'Senior', 'Lead', 'Principal', or require multi-year industry experience. Emphasize fundamentals, learning, projects, and mentored development.";
+        }
+        if (combined.contains("JUNIOR")) {
+            return "This is a JUNIOR role (0-2 years of experience). Do NOT ask for Senior/Staff-level architecture leadership or 5+ years of experience.";
+        }
+        return "Match the exact stated Job Type and Experience Level (do NOT escalate the role to Senior/Lead unless explicitly stated in Title or Experience Level).";
     }
 
     // ==================== Benefits Auto-fill ====================

@@ -51,6 +51,12 @@ public class ApplicationScreening {
     @Column(nullable = false)
     private AiShortlistStatus shortlistStatus;
 
+    @Column(length = 40)
+    private String selectionDecision;
+
+    @Column(columnDefinition = "TEXT")
+    private String decisionReason;
+
     @Column(columnDefinition = "TEXT")
     private String summary;
 

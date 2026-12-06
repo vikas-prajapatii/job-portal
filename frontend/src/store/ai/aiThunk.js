@@ -229,13 +229,13 @@ export const generateJobDescription = createAsyncThunk(
   }
 )
 
-// GET /api/ai/job/requirements?title=...&category=...
+// GET /api/ai/job/requirements?title=...&category=...&experienceLevel=...&jobType=...
 // → ApiResponse<AiTextResponse> { content, generatedAt }
 export const generateJobRequirements = createAsyncThunk(
   "ai/generateJobRequirements",
-  async ({ title, category }, { rejectWithValue }) => {
+  async ({ title, category, experienceLevel, jobType }, { rejectWithValue }) => {
     try {
-      const { data } = await api.get("/api/ai/job/requirements", { params: { title, category } })
+      const { data } = await api.get("/api/ai/job/requirements", { params: { title, category, experienceLevel, jobType } })
       return data.data
     } catch (err) {
       return rejectWithValue(err.response?.data?.message || "Failed to generate job requirements")
@@ -272,13 +272,13 @@ export const recommendJobSkills = createAsyncThunk(
   }
 )
 
-// GET /api/ai/job/responsibilities?title=...&category=...
+// GET /api/ai/job/responsibilities?title=...&category=...&experienceLevel=...&jobType=...
 // → ApiResponse<AiTextResponse> { content, generatedAt }
 export const generateJobResponsibilities = createAsyncThunk(
   "ai/generateJobResponsibilities",
-  async ({ title, category }, { rejectWithValue }) => {
+  async ({ title, category, experienceLevel, jobType }, { rejectWithValue }) => {
     try {
-      const { data } = await api.get("/api/ai/job/responsibilities", { params: { title, category } })
+      const { data } = await api.get("/api/ai/job/responsibilities", { params: { title, category, experienceLevel, jobType } })
       return data.data
     } catch (err) {
       return rejectWithValue(err.response?.data?.message || "Failed to generate responsibilities")

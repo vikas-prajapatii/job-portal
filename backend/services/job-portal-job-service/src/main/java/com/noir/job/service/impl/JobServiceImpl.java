@@ -27,6 +27,7 @@ import com.noir.job.service.JobCategoryService;
 import com.noir.job.service.JobService;
 import com.noir.job.service.JobSkillService;
 import com.noir.job.service.JobTagService;
+import feign.FeignException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
@@ -58,8 +59,17 @@ public class JobServiceImpl implements JobService {
     @CacheEvict(value = "jobs", allEntries = true)
     public JobResponse createJob(Long employerId, JobRequest req)
             throws ResourceNotFoundException, JobException {
-        System.out.println("Employer ID received = " + employerId);
-        CompanyResponse company = companyClient.getMyCompany(employerId);
+        CompanyResponse company;
+        try {
+            company = companyClient.getMyCompany(employerId);
+        } catch (FeignException.NotFound ex) {
+            throw new JobException("No company profile found for your account. Please create your company profile first before posting a job.");
+        } catch (FeignException ex) {
+            throw new JobException("Unable to verify your company profile right now. Please try again.");
+        }
+        if (company == null || company.getId() == null) {
+            throw new JobException("Please create your company profile first before posting a job.");
+        }
         Long companyId = company.getId();
 
         JobCategory category = categoryService

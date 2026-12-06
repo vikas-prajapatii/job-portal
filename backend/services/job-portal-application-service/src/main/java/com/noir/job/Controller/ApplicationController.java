@@ -12,8 +12,10 @@ import com.noir.job.service.ApplicationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -107,6 +109,47 @@ public class ApplicationController {
             @RequestHeader("X-User-Id") Long employerId)
             throws ResourceNotFoundException, ApplicationException {
         return ResponseEntity.ok(applicationService.toggleStar(id, employerId));
+    }
+
+    @PostMapping("/{id}/rescreen")
+    public ResponseEntity<ApplicationResponse> rescreenApplication(
+            @PathVariable Long id,
+            @RequestHeader("X-User-Id") Long employerId)
+            throws ResourceNotFoundException, ApplicationException {
+        return ResponseEntity.ok(applicationService.rescreenApplication(id, employerId));
+    }
+
+    @PostMapping(value = "/{id}/rescreen-file", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApplicationResponse> rescreenApplicationWithFile(
+            @PathVariable Long id,
+            @RequestHeader("X-User-Id") Long employerId,
+            @RequestParam("file") MultipartFile file)
+            throws ResourceNotFoundException, ApplicationException {
+        return ResponseEntity.ok(applicationService.rescreenApplicationWithFile(id, employerId, file));
+    }
+
+    @GetMapping("/{id}/resume")
+    public ResponseEntity<com.noir.job.common.dto.response.ResumeResponse> getCandidateResume(
+            @PathVariable Long id,
+            @RequestHeader("X-User-Id") Long employerId)
+            throws ResourceNotFoundException, ApplicationException {
+        return ResponseEntity.ok(applicationService.getCandidateResume(id, employerId));
+    }
+
+    @GetMapping("/{id}/resume/file")
+    public ResponseEntity<byte[]> getCandidateResumeFile(
+            @PathVariable Long id,
+            @RequestHeader("X-User-Id") Long employerId,
+            @RequestParam(value = "download", defaultValue = "false") boolean download)
+            throws ResourceNotFoundException, ApplicationException {
+        return applicationService.getCandidateResumeFile(id, employerId, download);
+    }
+
+    @PostMapping("/company/rescreen")
+    public ResponseEntity<List<ApplicationResponse>> rescreenCompanyApplications(
+            @RequestHeader("X-User-Id") Long employerId)
+            throws ResourceNotFoundException {
+        return ResponseEntity.ok(applicationService.rescreenCompanyApplications(employerId));
     }
 
     // ── Internal (called by job-service after a job is edited) ───────────────

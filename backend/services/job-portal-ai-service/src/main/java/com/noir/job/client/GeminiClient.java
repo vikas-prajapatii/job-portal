@@ -8,15 +8,23 @@ import com.google.genai.types.GenerateContentResponse;
 import com.google.genai.types.Part;
 import com.noir.job.config.GeminiProperties;
 import com.noir.job.exception.AiServiceException;
-import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class GeminiClient {
+
+    private static final List<String> FALLBACK_MODELS = List.of(
+            "gemini-3.8-flash",
+            "gemini-3.5-flash-lite",
+            "gemini-flash-latest"
+    );
 
     private final Client genAiClient;
     private final GeminiProperties props;
@@ -34,39 +42,75 @@ public class GeminiClient {
     // ── private helpers ──────────────────────────────────────────────────────
 
     private String callText(String systemInstruction, String prompt, float temperature, int maxTokens) {
-        try {
-            GenerateContentConfig config = buildConfig(systemInstruction,
-                    temperature, maxTokens, false);
-            GenerateContentResponse response = genAiClient.models
-                    .generateContent(props.getModel(), prompt, config);
-            String text = response.text();
-            log.debug("Gemini response received, length: {}", text.length());
-            return text;
-        } catch (AiServiceException e) {
-            throw e;
-        } catch (Exception e) {
-            log.error("Error calling Gemini API: {}", e.getMessage());
-            throw new AiServiceException("Failed to get response from Gemini: " + e.getMessage());
-        }
+        GenerateContentConfig config = buildConfig(systemInstruction, temperature, maxTokens, false);
+        String text = generateWithFallback(prompt, config);
+        log.debug("Gemini response received, length: {}", text != null ? text.length() : 0);
+        return text;
     }
 
     private <T> T callJson(String systemInstruction, String prompt, Class<T> responseType) {
+        int jsonMaxTokens = Math.max(props.getMaxOutputTokens(), 8192);
+        GenerateContentConfig config = buildConfig(systemInstruction, 0.3f, jsonMaxTokens, true);
+        String raw = generateWithFallback(prompt, config);
+        String cleaned = cleanJsonResponse(raw);
         try {
-            int jsonMaxTokens = Math.max(props.getMaxOutputTokens(), 8192);
-            GenerateContentConfig config = buildConfig(systemInstruction, 0.3f,
-                    jsonMaxTokens, true);
-            GenerateContentResponse response = genAiClient.models.generateContent(
-                    props.getModel(), prompt, config);
-
-            String raw = response.text();
-            String cleaned = cleanJsonResponse(raw);
             return objectMapper.readValue(cleaned, responseType);
-        } catch (AiServiceException e) {
-            throw e;
         } catch (Exception e) {
-            log.error("Failed to parse Gemini JSON response: {}", e.getMessage());
+            log.error("Failed to parse Gemini JSON response: {} | raw={}", e.getMessage(),
+                    cleaned.length() > 300 ? cleaned.substring(0, 300) : cleaned);
             throw new AiServiceException("AI returned invalid JSON. Please try again.");
         }
+    }
+
+    private String generateWithFallback(String prompt, GenerateContentConfig config) {
+        List<String> candidates = buildModelCandidates();
+        Exception lastError = null;
+        for (int i = 0; i < candidates.size(); i++) {
+            String model = candidates.get(i);
+            try {
+                GenerateContentResponse response = genAiClient.models.generateContent(model, prompt, config);
+                String text = response.text();
+                if (text == null || text.isBlank()) {
+                    throw new AiServiceException("Gemini returned an empty response. Please try again.");
+                }
+                return text;
+            } catch (AiServiceException e) {
+                throw e;
+            } catch (Exception e) {
+                lastError = e;
+                boolean hasNext = i < candidates.size() - 1;
+                if (hasNext && isRetryableModelError(e)) {
+                    log.warn("Gemini model '{}' failed ({}); falling back to '{}'",
+                            model, e.getMessage(), candidates.get(i + 1));
+                    continue;
+                }
+                log.error("Error calling Gemini API (model={}): {}", model, e.getMessage());
+                throw new AiServiceException("Failed to get response from Gemini: " + e.getMessage());
+            }
+        }
+        String msg = lastError != null ? lastError.getMessage() : "No Gemini models available";
+        throw new AiServiceException("Failed to get response from Gemini: " + msg);
+    }
+
+    private List<String> buildModelCandidates() {
+        List<String> candidates = new ArrayList<>();
+        if (props.getModel() != null && !props.getModel().isBlank()) {
+            candidates.add(props.getModel().trim());
+        }
+        for (String fallback : FALLBACK_MODELS) {
+            if (!candidates.contains(fallback)) {
+                candidates.add(fallback);
+            }
+        }
+        return candidates;
+    }
+
+    private boolean isRetryableModelError(Exception e) {
+        String msg = e.getMessage();
+        if (msg == null) return false;
+        return msg.contains("429") || msg.contains("503") || msg.contains("404")
+                || msg.contains("Too Many Requests") || msg.contains("Quota exceeded")
+                || msg.contains("Service Unavailable");
     }
 
     private String cleanJsonResponse(String raw) {
@@ -80,8 +124,14 @@ public class GeminiClient {
             if (trimmed.endsWith("```")) {
                 trimmed = trimmed.substring(0, trimmed.length() - 3);
             }
+            trimmed = trimmed.trim();
         }
-        return trimmed.trim();
+        int firstObj = trimmed.indexOf('{');
+        int lastObj = trimmed.lastIndexOf('}');
+        if (firstObj > 0 && lastObj > firstObj) {
+            return trimmed.substring(firstObj, lastObj + 1);
+        }
+        return trimmed;
     }
 
     private GenerateContentConfig buildConfig(String systemInstruction,

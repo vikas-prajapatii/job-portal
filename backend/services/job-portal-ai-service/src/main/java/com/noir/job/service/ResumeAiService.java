@@ -3,6 +3,7 @@ package com.noir.job.service;
 import com.noir.job.client.GeminiClient;
 import com.noir.job.dto.request.CareerFeedbackRequest;
 import com.noir.job.dto.request.GenerateFullResumeRequest;
+import com.noir.job.dto.request.ResumeExtractBytesRequest;
 import com.noir.job.dto.request.ResumeImprovementRequest;
 import com.noir.job.dto.request.ResumeParseRequest;
 import com.noir.job.dto.request.ResumeSummaryRequest;
@@ -14,6 +15,7 @@ import com.noir.job.dto.response.ResumeAnalysisResponse;
 import com.noir.job.dto.response.ResumeImprovementResponse;
 import com.noir.job.dto.response.ResumeParseResponse;
 import com.noir.job.dto.response.WorkExperienceBulletsResponse;
+import com.noir.job.exception.ResumeAnalysisException;
 import com.noir.job.util.ResumeTextExtractor;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -21,6 +23,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDate;
+import java.util.Base64;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -227,6 +230,19 @@ public class ResumeAiService {
 
     public AiTextResponse extractResumeText(MultipartFile file) {
         String extractedText = ResumeTextExtractor.extract(file);
+        return AiTextResponse.builder()
+                .content(extractedText)
+                .build();
+    }
+
+    public AiTextResponse extractResumeTextFromBytes(ResumeExtractBytesRequest req) {
+        byte[] bytes;
+        try {
+            bytes = Base64.getDecoder().decode(req.getContentBase64());
+        } catch (IllegalArgumentException ex) {
+            throw new ResumeAnalysisException("Invalid base64 resume file content");
+        }
+        String extractedText = ResumeTextExtractor.extract(bytes, req.getFileName());
         return AiTextResponse.builder()
                 .content(extractedText)
                 .build();

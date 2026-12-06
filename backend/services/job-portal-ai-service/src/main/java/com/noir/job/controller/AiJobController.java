@@ -41,8 +41,10 @@ public class AiJobController {
     @GetMapping("/requirements")
     public ResponseEntity<ApiResponse<AiTextResponse>> generateJobRequirements(
             @RequestParam String title,
-            @RequestParam(required = false) String category) {
-        AiTextResponse response = jobAiService.generateJobRequirements(title, category);
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) String experienceLevel,
+            @RequestParam(required = false) String jobType) {
+        AiTextResponse response = jobAiService.generateJobRequirements(title, category, experienceLevel, jobType);
         return ResponseEntity.ok(ApiResponse.success("Requirements generated", response));
     }
 
@@ -65,8 +67,10 @@ public class AiJobController {
     @GetMapping("/responsibilities")
     public ResponseEntity<ApiResponse<AiTextResponse>> generateResponsibilities(
             @RequestParam String title,
-            @RequestParam(required = false) String category) {
-        AiTextResponse response = jobAiService.generateJobResponsibilities(title, category);
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) String experienceLevel,
+            @RequestParam(required = false) String jobType) {
+        AiTextResponse response = jobAiService.generateJobResponsibilities(title, category, experienceLevel, jobType);
         return ResponseEntity.ok(ApiResponse.success("Responsibilities generated", response));
     }
 

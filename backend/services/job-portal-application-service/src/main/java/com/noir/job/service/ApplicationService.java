@@ -1,6 +1,7 @@
 package com.noir.job.service;
 
 import com.noir.job.common.dto.response.ApplicationResponse;
+import com.noir.job.common.dto.response.ResumeResponse;
 import com.noir.job.common.exception.ApplicationException;
 import com.noir.job.common.exception.ResourceNotFoundException;
 import com.noir.job.dto.request.CompanyApplicationFilterRequest;
@@ -8,6 +9,8 @@ import com.noir.job.dto.request.CreateApplicationRequest;
 import com.noir.job.dto.request.UpdateApplicationStatusRequest;
 import com.noir.job.dto.request.WithdrawApplicationRequest;
 import com.noir.job.entity.Application;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -49,4 +52,24 @@ public interface ApplicationService {
 
     /** Called by job-service after a job's requirements are edited — marks all existing scores as stale. */
     void markScreeningsStaleForJob(Long jobId);
+
+    /** Employer: re-run AI screening for a single application. */
+    ApplicationResponse rescreenApplication(Long applicationId, Long employerId)
+            throws ResourceNotFoundException, ApplicationException;
+
+    /** Employer: re-run AI screening for an application using a manually uploaded resume file. */
+    ApplicationResponse rescreenApplicationWithFile(Long applicationId, Long employerId, MultipartFile file)
+            throws ResourceNotFoundException, ApplicationException;
+
+    /** Employer: view candidate's structured/uploaded resume metadata for an application. */
+    ResumeResponse getCandidateResume(Long applicationId, Long employerId)
+            throws ResourceNotFoundException, ApplicationException;
+
+    /** Employer: stream or download the candidate's uploaded resume file for an application. */
+    ResponseEntity<byte[]> getCandidateResumeFile(Long applicationId, Long employerId, boolean download)
+            throws ResourceNotFoundException, ApplicationException;
+
+    /** Employer: re-run AI screening across all active company applications. */
+    List<ApplicationResponse> rescreenCompanyApplications(Long employerId)
+            throws ResourceNotFoundException;
 }

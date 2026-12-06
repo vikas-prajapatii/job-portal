@@ -17,10 +17,11 @@ import {
 import AIMatchBadge from "@/components/user/jobs/AIMatchBadge"
 import { fetchJobById } from "@/store/job/jobThunk"
 import { saveJob, unsaveJob } from "@/store/savedJob/savedJobThunk"
-import { analyzeSkillsGap } from "@/store/ai/aiThunk"
+import { analyzeSkillsGap, analyzeSkillsGapFromFile } from "@/store/ai/aiThunk"
 import { clearSkillsGap } from "@/store/ai/aiSlice"
 import { fetchMyApplications } from "@/store/application/applicationThunk"
 import { fetchMyResumes } from "@/store/resume/resumeThunk"
+import { fetchUploadedResumeAsFile, serializeResume } from "@/utils/serializeResume"
 import { toast } from "sonner"
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
@@ -66,9 +67,12 @@ const STATUS_COLORS = {
 // ── Skills Gap Card ────────────────────────────────────────────────────────────
 
 const READINESS_COLOR = {
-  HIGH:   "text-green-700 bg-green-100",
-  MEDIUM: "text-amber-700 bg-amber-100",
-  LOW:    "text-red-700 bg-red-100",
+  HIGH:                "text-green-700 bg-green-100",
+  READY:               "text-green-700 bg-green-100",
+  MEDIUM:              "text-amber-700 bg-amber-100",
+  "PARTIALLY READY":   "text-amber-700 bg-amber-100",
+  LOW:                 "text-red-700 bg-red-100",
+  "NEEDS DEVELOPMENT": "text-red-700 bg-red-100",
 }
 
 function SkillsGapCard({ resumes, selectedResumeId, setSelectedResumeId, skillsGap, isAnalyzing, onAnalyze, onClear }) {
@@ -78,6 +82,9 @@ function SkillsGapCard({ resumes, selectedResumeId, setSelectedResumeId, skillsG
 
   const selectedResume = resumes.find(r => r.id.toString() === selectedResumeId)
   const resumeSkills = selectedResume?.skills?.map(s => s.skillName).filter(Boolean) ?? []
+  const hasUploadedFile = !!(selectedResume?.uploadedFileUrl || selectedResume?.uploadedFileName)
+  const resumeContent = !hasUploadedFile && selectedResume ? serializeResume(selectedResume) : ""
+  const canAnalyze = !!selectedResumeId && (hasUploadedFile || resumeSkills.length > 0 || Boolean(resumeContent))
 
   return (
     <Card className="border-blue-200 bg-linear-to-br from-blue-50 to-indigo-50">
@@ -119,7 +126,7 @@ function SkillsGapCard({ resumes, selectedResumeId, setSelectedResumeId, skillsG
           </Select>
           <Button
             onClick={onAnalyze}
-            disabled={isAnalyzing || !selectedResumeId || resumeSkills.length === 0}
+            disabled={isAnalyzing || !canAnalyze}
             className="shrink-0 bg-brand hover:bg-brand/90"
           >
             {isAnalyzing
@@ -143,9 +150,15 @@ function SkillsGapCard({ resumes, selectedResumeId, setSelectedResumeId, skillsG
           </div>
         )}
 
-        {selectedResumeId && resumeSkills.length === 0 && !isAnalyzing && (
+        {selectedResumeId && resumeSkills.length === 0 && hasUploadedFile && !hasResults && !isAnalyzing && (
+          <p className="text-xs text-blue-700 bg-white/70 rounded-lg p-3 border border-blue-100">
+            Uploaded document ({selectedResume.uploadedFileName || selectedResume.title}) — AI will extract your skills directly from the file.
+          </p>
+        )}
+
+        {selectedResumeId && !canAnalyze && !isAnalyzing && (
           <p className="text-xs text-amber-700 bg-amber-50 rounded-lg p-3 border border-amber-200">
-            This resume has no skills listed. Add skills to your resume first.
+            This resume has no skills or content yet. Add skills to your resume first.
           </p>
         )}
 
@@ -305,6 +318,7 @@ export default function JobDetails() {
 
   const [selectedResumeId, setSelectedResumeId] = useState("")
   const [skillsGapVisible, setSkillsGapVisible] = useState(false)
+  const [isPreparingResumeFile, setIsPreparingResumeFile] = useState(false)
 
   useEffect(() => {
     dispatch(fetchJobById(id))
@@ -442,18 +456,44 @@ export default function JobDetails() {
             selectedResumeId={selectedResumeId}
             setSelectedResumeId={setSelectedResumeId}
             skillsGap={skillsGapVisible ? skillsGap : null}
-            isAnalyzing={isAnalyzingSkillsGap}
-            onAnalyze={() => {
+            isAnalyzing={isPreparingResumeFile || isAnalyzingSkillsGap}
+            onAnalyze={async () => {
               const resume = resumes.find(r => r.id.toString() === selectedResumeId)
-              const candidateSkills = resume?.skills?.map(s => s.skillName).filter(Boolean) ?? []
+              if (!resume) return
+              const candidateSkills = resume.skills?.map(s => s.skillName).filter(Boolean) ?? []
               const requiredSkills = skills.map(s => s.skillName ?? s.name).filter(Boolean)
+              const combinedJd = [job.description, job.requirements].filter(Boolean).join("\n\n")
               dispatch(clearSkillsGap())
               setSkillsGapVisible(true)
-              dispatch(analyzeSkillsGap({
-                jobTitle: job.title,
-                candidateSkills,
-                requiredSkills,
-              })).unwrap().catch(err => toast.error(err || "Failed to analyze skills gap"))
+              try {
+                if (resume.uploadedFileUrl) {
+                  setIsPreparingResumeFile(true)
+                  const uploadedFile = await fetchUploadedResumeAsFile(resume)
+                  setIsPreparingResumeFile(false)
+                  await dispatch(analyzeSkillsGapFromFile({
+                    file: uploadedFile,
+                    jobTitle: job.title,
+                    experienceLevel: job.experienceLevel,
+                    jobDescription: combinedJd,
+                    candidateSkills,
+                    requiredSkills,
+                  })).unwrap()
+                } else {
+                  const resumeContent = serializeResume(resume)
+                  await dispatch(analyzeSkillsGap({
+                    jobTitle: job.title,
+                    experienceLevel: job.experienceLevel || null,
+                    jobDescription: combinedJd || null,
+                    resumeContent: resumeContent || null,
+                    candidateSkills,
+                    requiredSkills,
+                  })).unwrap()
+                }
+              } catch (err) {
+                setIsPreparingResumeFile(false)
+                setSkillsGapVisible(false)
+                toast.error(typeof err === "string" ? err : err?.message || "Failed to analyze skills gap")
+              }
             }}
             onClear={() => { dispatch(clearSkillsGap()); setSkillsGapVisible(false) }}
           />

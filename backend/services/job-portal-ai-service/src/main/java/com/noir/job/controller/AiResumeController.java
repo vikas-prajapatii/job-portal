@@ -3,6 +3,7 @@ package com.noir.job.controller;
 import com.noir.job.common.dto.response.ApiResponse;
 import com.noir.job.dto.request.CareerFeedbackRequest;
 import com.noir.job.dto.request.GenerateFullResumeRequest;
+import com.noir.job.dto.request.ResumeExtractBytesRequest;
 import com.noir.job.dto.request.ResumeImprovementRequest;
 import com.noir.job.dto.request.ResumeParseRequest;
 import com.noir.job.dto.request.ResumeSummaryRequest;
@@ -97,6 +98,17 @@ public class AiResumeController {
     public ResponseEntity<ApiResponse<AiTextResponse>> extractResumeText(
             @RequestParam("file") MultipartFile file) {
         AiTextResponse response = resumeAiService.extractResumeText(file);
+        return ResponseEntity.ok(ApiResponse.success("Resume text extracted", response));
+    }
+
+    /**
+     * Extract readable text from base64-encoded PDF/DOC/DOCX/TXT bytes (inter-service JSON Feign).
+     * POST /api/ai/resume/extract-text-bytes
+     */
+    @PostMapping("/extract-text-bytes")
+    public ResponseEntity<ApiResponse<AiTextResponse>> extractResumeTextFromBytes(
+            @Valid @RequestBody ResumeExtractBytesRequest request) {
+        AiTextResponse response = resumeAiService.extractResumeTextFromBytes(request);
         return ResponseEntity.ok(ApiResponse.success("Resume text extracted", response));
     }
 

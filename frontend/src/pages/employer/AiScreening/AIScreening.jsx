@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import {
@@ -8,12 +8,17 @@ import {
   Eye,
   ArrowRight,
   Target,
+  RefreshCw,
+  Loader2,
+  Upload,
 } from "lucide-react";
+import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { fetchCompanyApplications } from "@/store/application/applicationThunk";
+import { fetchCompanyApplications, rescreenCompanyApplications } from "@/store/application/applicationThunk";
+import ManualResumeScreeningDialog from "@/components/employer/applications/ManualResumeScreeningDialog";
 import { STATUS_CFG, STATUS_ORDER, isToday } from "./config";
 import BreakdownPieChart from "./BreakdownPieChart";
 import CoverageDonut from "./CoverageDonut";
@@ -24,11 +29,21 @@ import CandidateRow from "./CandidateRow";
 export default function AIScreening() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const { applications, isLoading } = useSelector((s) => s.application);
+  const { applications, isLoading, isRescreening } = useSelector((s) => s.application);
+  const [manualDialogOpen, setManualDialogOpen] = useState(false);
 
   useEffect(() => {
     dispatch(fetchCompanyApplications({ filters: {} }));
   }, [dispatch]);
+
+  const handleRescreenAll = async () => {
+    try {
+      await dispatch(rescreenCompanyApplications()).unwrap();
+      toast.success("All applications re-screened with updated AI analysis");
+    } catch (err) {
+      toast.error(err || "Failed to re-screen applications");
+    }
+  };
 
   const stats = useMemo(() => {
     const total = applications.length;
@@ -93,9 +108,29 @@ export default function AIScreening() {
             Real-time insights from automated candidate screening
           </p>
         </div>
-        <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-brand/10 border border-brand/20 w-fit">
-          <span className="h-2 w-2 rounded-full bg-green-500 animate-pulse" />
-          <span className="text-xs font-medium text-brand">AI Active</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            onClick={() => setManualDialogOpen(true)}
+            className="gap-1.5 text-xs bg-brand hover:bg-brand/90"
+          >
+            <Upload className="h-3.5 w-3.5" /> Screen Resume Manually
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleRescreenAll}
+            disabled={isRescreening || isLoading || applications.length === 0}
+            className="gap-1.5 text-xs"
+          >
+            {isRescreening
+              ? <><Loader2 className="h-3.5 w-3.5 animate-spin" />Re-screening...</>
+              : <><RefreshCw className="h-3.5 w-3.5" />Re-screen All</>}
+          </Button>
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-brand/10 border border-brand/20 w-fit">
+            <span className="h-2 w-2 rounded-full bg-green-500 animate-pulse" />
+            <span className="text-xs font-medium text-brand">AI Active</span>
+          </div>
         </div>
       </div>
 
@@ -345,6 +380,10 @@ export default function AIScreening() {
           </CardContent>
         </Card>
       </div>
+      <ManualResumeScreeningDialog
+        open={manualDialogOpen}
+        onClose={() => setManualDialogOpen(false)}
+      />
     </div>
   );
 }

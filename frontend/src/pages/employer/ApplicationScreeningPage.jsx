@@ -1,14 +1,19 @@
-import { useEffect } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useParams, useNavigate } from "react-router-dom"
 import { useDispatch, useSelector } from "react-redux"
 import {
   ArrowLeft, Sparkles, CheckCircle2, XCircle, TrendingUp,
-  AlertCircle, Clock, User, Mail, Phone, Briefcase,
+  AlertCircle, Clock, User, Mail, Phone, Briefcase, RefreshCw, Loader2, Eye, Upload,
 } from "lucide-react"
+import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
-import { fetchApplicationById } from "@/store/application/applicationThunk"
+import {
+  fetchApplicationById, rescreenApplication, rescreenApplicationWithFile,
+} from "@/store/application/applicationThunk"
+import CandidateResumeDialog from "@/components/employer/applications/CandidateResumeDialog"
+import ScreeningVerdictCard from "@/components/employer/applications/ScreeningVerdictCard"
 
 // ── Circular progress ──────────────────────────────────────────────────────────
 
@@ -69,11 +74,34 @@ export default function ApplicationScreeningPage() {
   const { id } = useParams()
   const dispatch  = useDispatch()
   const navigate  = useNavigate()
-  const { currentApplication: app, isLoading } = useSelector(s => s.application)
+  const { currentApplication: app, isLoading, isRescreening } = useSelector(s => s.application)
+  const [resumeOpen, setResumeOpen] = useState(false)
+  const manualFileRef = useRef(null)
 
   useEffect(() => {
     dispatch(fetchApplicationById(id))
   }, [id])
+
+  const handleRescreen = async () => {
+    try {
+      await dispatch(rescreenApplication(id)).unwrap()
+      toast.success("Application re-screened successfully")
+    } catch (err) {
+      toast.error(err || "Failed to re-screen application")
+    }
+  }
+
+  const handleUploadFileScreen = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ""
+    if (!file) return
+    try {
+      await dispatch(rescreenApplicationWithFile({ id, file })).unwrap()
+      toast.success("Uploaded resume screened successfully")
+    } catch (err) {
+      toast.error(err || "Failed to screen uploaded resume")
+    }
+  }
 
   const screening  = app?.screening
   const candidate  = app?.candidate
@@ -106,9 +134,48 @@ export default function ApplicationScreeningPage() {
           </h1>
           {job && <p className="text-xs text-slate-400 mt-0.5">{job.title}</p>}
         </div>
-        {screening && (
-          <Badge className={`ml-auto text-xs border ${badge.className}`}>{badge.label}</Badge>
-        )}
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          {app?.resumeId && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setResumeOpen(true)}
+              className="gap-1.5 text-xs"
+            >
+              <Eye className="h-3.5 w-3.5" /> View Resume
+            </Button>
+          )}
+          <input
+            ref={manualFileRef}
+            type="file"
+            accept=".pdf,.doc,.docx,.txt"
+            className="hidden"
+            onChange={handleUploadFileScreen}
+          />
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => manualFileRef.current?.click()}
+            disabled={isRescreening}
+            className="gap-1.5 text-xs"
+          >
+            <Upload className="h-3.5 w-3.5" /> Upload &amp; Screen
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleRescreen}
+            disabled={isRescreening}
+            className="gap-1.5 text-xs"
+          >
+            {isRescreening
+              ? <><Loader2 className="h-3.5 w-3.5 animate-spin" />Re-screening...</>
+              : <><RefreshCw className="h-3.5 w-3.5" />Re-run Screening</>}
+          </Button>
+          {screening && (
+            <Badge className={`text-xs border ${badge.className}`}>{badge.label}</Badge>
+          )}
+        </div>
       </div>
 
       {/* Candidate info */}
@@ -184,8 +251,11 @@ export default function ApplicationScreeningPage() {
             </div>
           </div>
 
-          {/* Summary */}
-          {screening.summary && (
+          {/* Selection Verdict & Reason */}
+          <ScreeningVerdictCard screening={screening} />
+
+          {/* Summary (when distinct from decisionReason) */}
+          {screening.summary && screening.summary !== screening.decisionReason && (
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700 leading-relaxed">
               {screening.summary}
             </div>
@@ -257,6 +327,15 @@ export default function ApplicationScreeningPage() {
           </p>
         </>
       )}
+
+      <CandidateResumeDialog
+        open={resumeOpen}
+        onClose={() => setResumeOpen(false)}
+        applicationId={app.id}
+        candidateName={candidate?.fullName}
+        onSendToScreening={handleRescreen}
+        isScreening={isRescreening}
+      />
     </div>
   )
 }

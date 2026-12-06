@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from "react"
+﻿import { useEffect, useRef, useState } from "react"
 import { useParams, useNavigate, Link } from "react-router-dom"
 import { useDispatch, useSelector } from "react-redux"
 import { toast } from "sonner"
@@ -6,6 +6,7 @@ import {
   ArrowLeft, Star, Eye, Calendar, FileText, Trash2,
   Plus, Send, Clock, CheckCircle2, XCircle, AlertCircle,
   Download, ChevronRight, Loader2, Video, Phone, Users,
+  Sparkles, Upload,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -16,11 +17,15 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { fetchApplicationById } from "@/store/application/applicationThunk"
-import { toggleStar, markAsRead, addNote, deleteNote } from "@/store/application/applicationThunk"
+import {
+  fetchApplicationById, toggleStar, markAsRead, addNote, deleteNote,
+  rescreenApplication, rescreenApplicationWithFile,
+} from "@/store/application/applicationThunk"
 import { clearCurrentApplication } from "@/store/application/applicationSlice"
 import UpdateStatusDialog from "@/components/employer/applications/UpdateStatusDialog"
 import ScheduleInterviewDialog from "@/components/employer/applications/ScheduleInterviewDialog"
+import CandidateResumeDialog from "@/components/employer/applications/CandidateResumeDialog"
+import ScreeningVerdictCard from "@/components/employer/applications/ScreeningVerdictCard"
 import { cn } from "@/lib/utils"
 
 // ── Status config ──────────────────────────────────────────────────────────────
@@ -181,10 +186,33 @@ export default function ApplicationDetail() {
   const { id } = useParams()
   const dispatch = useDispatch()
   const navigate = useNavigate()
-  const { currentApplication: app, isLoading, error, isActionLoading } = useSelector(s => s.application)
+  const { currentApplication: app, isLoading, error, isActionLoading, isRescreening } = useSelector(s => s.application)
   const { myJobs } = useSelector(s => s.job)
 
-  const [statusDialog, setStatusDialog]     = useState(false)
+  const [statusDialog, setStatusDialog] = useState(false)
+  const [resumeOpen, setResumeOpen] = useState(false)
+  const manualFileRef = useRef(null)
+
+  const handleManualRescreen = async () => {
+    try {
+      await dispatch(rescreenApplication(app.id)).unwrap()
+      toast.success("AI screening completed with selection reason")
+    } catch (err) {
+      toast.error(err || "Failed to screen resume")
+    }
+  }
+
+  const handleManualFileScreen = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ""
+    if (!file) return
+    try {
+      await dispatch(rescreenApplicationWithFile({ id: app.id, file })).unwrap()
+      toast.success("Uploaded resume screened successfully")
+    } catch (err) {
+      toast.error(err || "Failed to screen uploaded resume")
+    }
+  }
  
 
   useEffect(() => {
@@ -192,8 +220,12 @@ export default function ApplicationDetail() {
     return () => { dispatch(clearCurrentApplication()) }
   }, [id])
 
-  // Job title lookup
-  const jobTitle = myJobs.find(j => j.id === app?.jobId)?.title || (app ? `Job #${app.jobId}` : "")
+  // Job title & candidate display
+  const jobId = app?.job?.id ?? app?.jobId
+  const jobTitle = app?.job?.title || myJobs.find(j => j.id === jobId)?.title || (jobId ? `Job #${jobId}` : "Job")
+  const candidateLabel = app?.candidate?.fullName
+    ? `${app.candidate.fullName} (#${app.candidate.id})`
+    : `Candidate #${app?.candidate?.id ?? app?.candidateId ?? ""}`
 
   // ── Loading ────────────────────────────────────────────────────────────────
   if (isLoading) {
@@ -244,7 +276,7 @@ export default function ApplicationDetail() {
           </button>
           <h1 className="text-xl font-bold text-slate-900">Application #{app.id}</h1>
           <p className="text-sm text-slate-500 mt-0.5">
-            Candidate #{app.candidateId} · {jobTitle}
+            {candidateLabel} · {jobTitle}
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -313,24 +345,88 @@ export default function ApplicationDetail() {
               )}
             </div>
 
-            {/* Resume */}
-            {app.resumeUrl && (
-              <div className="flex items-center gap-3 rounded-lg border border-slate-100 bg-slate-50 p-3">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-red-50">
-                  <FileText className="h-5 w-5 text-red-500" />
+            {/* Resume & Manual AI Screening */}
+            {app.resumeId && (
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 space-y-3">
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 shrink-0">
+                    <FileText className="h-5 w-5 text-brand" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold text-slate-800 truncate">
+                      Candidate Resume (#{app.resumeId})
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      View the submitted resume manually or send it to AI screening
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setResumeOpen(true)}
+                      className="gap-1.5 border-slate-200 bg-white text-xs"
+                    >
+                      <Eye className="h-3.5 w-3.5" /> View Resume
+                    </Button>
+                    <Button
+                      size="sm"
+                      onClick={handleManualRescreen}
+                      disabled={isRescreening}
+                      className="gap-1.5 bg-brand hover:bg-brand/90 text-xs"
+                    >
+                      {isRescreening
+                        ? <><Loader2 className="h-3.5 w-3.5 animate-spin" />Screening...</>
+                        : <><Sparkles className="h-3.5 w-3.5" />Send to AI Screening</>}
+                    </Button>
+                    <input
+                      ref={manualFileRef}
+                      type="file"
+                      accept=".pdf,.doc,.docx,.txt"
+                      className="hidden"
+                      onChange={handleManualFileScreen}
+                    />
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => manualFileRef.current?.click()}
+                      disabled={isRescreening}
+                      className="gap-1.5 border-slate-200 bg-white text-xs"
+                    >
+                      <Upload className="h-3.5 w-3.5" /> Upload Resume & Screen
+                    </Button>
+                  </div>
                 </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-slate-800 truncate">
-                    {app.resumeFileName || "Resume"}
-                  </p>
-                  <p className="text-xs text-slate-400">PDF Document</p>
-                </div>
-                <a href={app.resumeUrl} target="_blank" rel="noopener noreferrer">
-                  <Button size="sm" variant="outline" className="gap-1.5 border-slate-200 text-xs">
-                    <Download className="h-3.5 w-3.5" /> Download
-                  </Button>
-                </a>
               </div>
+            )}
+          </div>
+
+          {/* AI Screening Decision & Reason */}
+          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-slate-700 uppercase tracking-wide flex items-center gap-1.5">
+                <Sparkles className="h-4 w-4 text-brand" /> AI Screening Assessment
+              </h2>
+              <Link to={`/employer/applications/${app.id}/screening`}>
+                <Button size="sm" variant="ghost" className="text-xs text-brand hover:text-brand/80 px-2">
+                  View Full Breakdown <ChevronRight className="h-3.5 w-3.5 ml-1" />
+                </Button>
+              </Link>
+            </div>
+            {app.screening ? (
+              <div className="space-y-3">
+                <div className="flex items-center gap-4 text-xs text-slate-600">
+                  <span className="font-semibold text-slate-800">Overall: {app.screening.overallScore}%</span>
+                  <span>Skills: {app.screening.skillsMatchScore}%</span>
+                  <span>Experience: {app.screening.experienceMatchScore}%</span>
+                  <span>Education: {app.screening.educationMatchScore}%</span>
+                </div>
+                <ScreeningVerdictCard screening={app.screening} />
+              </div>
+            ) : (
+              <p className="text-xs text-slate-500">
+                Not screened yet — click <strong>Send to AI Screening</strong> above to evaluate this resume and get the selection decision &amp; reason.
+              </p>
             )}
           </div>
 
@@ -393,6 +489,14 @@ export default function ApplicationDetail() {
         onClose={() => setStatusDialog(false)}
         applicationId={app.id}
         currentStatus={app.status}
+      />
+      <CandidateResumeDialog
+        open={resumeOpen}
+        onClose={() => setResumeOpen(false)}
+        applicationId={app.id}
+        candidateName={app.candidate?.fullName}
+        onSendToScreening={handleManualRescreen}
+        isScreening={isRescreening}
       />
      
     </div>

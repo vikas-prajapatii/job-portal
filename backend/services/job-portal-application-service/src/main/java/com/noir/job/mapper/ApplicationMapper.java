@@ -108,6 +108,8 @@ public class ApplicationMapper {
                 .experienceMatchScore(s.getExperienceMatchScore())
                 .educationMatchScore(s.getEducationMatchScore())
                 .shortlistStatus(s.getShortlistStatus())
+                .selectionDecision(s.getSelectionDecision())
+                .decisionReason(s.getDecisionReason())
                 .summary(s.getSummary())
                 .matchedSkills(s.getMatchedSkills())
                 .missingSkills(s.getMissingSkills())

@@ -1,7 +1,16 @@
 
+server:
+  tomcat:
+    max-part-count: 500
+    max-part-header-size: 2KB
+
 spring:
   application:
     name: job-portal-application-service
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
   config:
     import: optional:configserver:${SPRING_CONFIG_SERVER_URL:http://localhost:8888}
   kafka:

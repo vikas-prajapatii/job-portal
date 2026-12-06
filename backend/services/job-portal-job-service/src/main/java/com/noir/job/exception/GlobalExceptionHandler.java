@@ -3,6 +3,7 @@ package com.noir.job.exception;
 import com.noir.job.common.dto.response.ApiResponse;
 import com.noir.job.common.exception.JobException;
 import com.noir.job.common.exception.ResourceNotFoundException;
+import feign.FeignException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
@@ -36,6 +37,12 @@ public class GlobalExceptionHandler {
             errors.put(error.getField(), error.getDefaultMessage());
         }
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errors);
+    }
+
+    @ExceptionHandler(FeignException.NotFound.class)
+    public ResponseEntity<ApiResponse> handleFeignNotFound(FeignException.NotFound ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(new ApiResponse("Please set up your Company Profile before posting a job.", false));
     }
 
     @ExceptionHandler(Exception.class)

@@ -19,7 +19,7 @@ import {
 import { createJob, updateJob, publishJob } from "@/store/job/jobThunk"
 import { fetchCategories, fetchSkills, fetchTags } from "@/store/jobMeta/jobMetaThunk"
 import { generateJobDescription, generateJobRequirements, suggestSalary, recommendJobSkills, generateJobResponsibilities, generateJobBenefits, recommendJobTags } from "@/store/ai/aiThunk"
-import { clearJobDescription, clearJobRequirements, clearSalarySuggestion, clearRecommendedSkills, clearJobResponsibilities, clearJobBenefits, clearRecommendedTags } from "@/store/ai/aiSlice"
+import { clearJobDescription, clearJobRequirements, clearSalarySuggestion, clearRecommendedSkills, clearJobResponsibilities, clearJobBenefits, clearRecommendedTags, clearAiError } from "@/store/ai/aiSlice"
 import MultiSelect from "./MultiSelect"
 
 // ── Enum constants ─────────────────────────────────────────────────────────────
@@ -144,6 +144,7 @@ export default function JobForm({ initialJob = null, isEdit = false }) {
     jobResponsibilities, jobBenefits, recommendedTags,
     isGeneratingJobDescription, isGeneratingJobRequirements, isSuggestingSalary, isRecommendingSkills,
     isGeneratingJobResponsibilities, isGeneratingJobBenefits, isRecommendingTags,
+    error: aiError,
   } = useSelector(s => s.ai)
 
   const [form, setForm] = useState(EMPTY)
@@ -194,14 +195,15 @@ export default function JobForm({ initialJob = null, isEdit = false }) {
   // ── AI helpers ───────────────────────────────────────────────────────────────
 
   const selectedSkillNames = (skillOpts) =>
-    skillOpts.filter(s => form.skillIds.includes(s.id)).map(s => s.name).join(", ")
+    skillOpts.filter(s => form.skillIds.includes(s.id)).map(s => s.name)
 
   const handleGenerateDescription = () => {
     if (!form.title.trim()) { toast.error("Enter a job title first"); return }
     const categoryName = categories.find(c => String(c.id) === form.categoryId)?.name
+    const skillNames = selectedSkillNames(skills)
     dispatch(generateJobDescription({
       title:           form.title,
-      skills:          selectedSkillNames(skills.map(s => ({ id: s.id, name: s.name }))) || undefined,
+      skills:          skillNames.length ? skillNames : undefined,
       experienceLevel: form.experienceLevel || undefined,
       jobType:         form.jobType || undefined,
       workMode:        form.workMode || undefined,
@@ -212,15 +214,20 @@ export default function JobForm({ initialJob = null, isEdit = false }) {
   const handleAutoFillRequirements = () => {
     if (!form.title.trim()) { toast.error("Enter a job title first"); return }
     const categoryName = categories.find(c => String(c.id) === form.categoryId)?.name
-    dispatch(generateJobRequirements({ title: form.title, category: categoryName }))
+    dispatch(generateJobRequirements({
+      title: form.title,
+      category: categoryName,
+      experienceLevel: form.experienceLevel || undefined,
+      jobType: form.jobType || undefined,
+    }))
   }
 
   const handleSuggestSalary = () => {
     if (!form.title.trim()) { toast.error("Enter a job title first"); return }
-    const skillNames = selectedSkillNames(skills.map(s => ({ id: s.id, name: s.name })))
+    const skillNames = selectedSkillNames(skills)
     dispatch(suggestSalary({
       title:           form.title,
-      skills:          skillNames || undefined,
+      skills:          skillNames.length ? skillNames : undefined,
       experienceLevel: form.experienceLevel || undefined,
       jobType:         form.jobType || undefined,
       location:        form.city || form.country || undefined,
@@ -238,7 +245,12 @@ export default function JobForm({ initialJob = null, isEdit = false }) {
   const handleAutoFillResponsibilities = () => {
     if (!form.title.trim()) { toast.error("Enter a job title first"); return }
     const categoryName = categories.find(c => String(c.id) === form.categoryId)?.name
-    dispatch(generateJobResponsibilities({ title: form.title, category: categoryName }))
+    dispatch(generateJobResponsibilities({
+      title: form.title,
+      category: categoryName,
+      experienceLevel: form.experienceLevel || undefined,
+      jobType: form.jobType || undefined,
+    }))
   }
 
   const handleAutoFillBenefits = () => {
@@ -278,6 +290,12 @@ export default function JobForm({ initialJob = null, isEdit = false }) {
     dispatch(clearJobRequirements())
     toast.success("Requirements auto-filled!")
   }, [jobRequirements])
+
+  useEffect(() => {
+    if (!aiError) return
+    toast.error(aiError)
+    dispatch(clearAiError())
+  }, [aiError])
 
   useEffect(() => {
     if (!salarySuggestion) return
