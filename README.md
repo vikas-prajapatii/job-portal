@@ -13,7 +13,25 @@ NoirHire AI is a full-stack, cloud-native job search, recruitment, and applicant
   - [2. Asynchronous Communication Paths](#2-asynchronous-communication-paths)
   - [End-to-End Hybrid Data Flows](#end-to-end-hybrid-data-flows)
 - [Infrastructure & Resilience Patterns](#infrastructure--resilience-patterns)
+- [Architecture Decisions & Trade-Offs (ADRs)](#architecture-decisions--trade-offs-adrs)
+  - [1. Microservices vs. Modular Monolith](#1-microservices-vs-modular-monolith)
+  - [2. Netflix Eureka vs. Consul / ZooKeeper / Kubernetes DNS](#2-netflix-eureka-vs-consul--zookeeper--kubernetes-dns)
+  - [3. Spring Cloud Gateway MVC + Centralized JWT Edge Validation](#3-spring-cloud-gateway-mvc--centralized-jwt-edge-validation)
+  - [4. Synchronous OpenFeign vs. Asynchronous Kafka vs. `@Async` Pools](#4-synchronous-openfeign-vs-asynchronous-kafka-vs-async-pools)
+  - [5. Database-per-Service & Local `@Transactional` vs. Distributed 2PC/Saga](#5-database-per-service--local-transactional-vs-distributed-2pcsaga)
+  - [6. Redis Read-Through Caching with Graceful DB Fallback](#6-redis-read-through-caching-with-graceful-db-fallback)
+  - [7. Binary Resume Storage (`byte[]` in PostgreSQL) vs. Object Storage (S3/GCS)](#7-binary-resume-storage-byte-in-postgresql-vs-object-storage-s3gcs)
+  - [8. Denormalized Preference Writes (`preference-service`)](#8-denormalized-preference-writes-preference-service)
+- [Security & Authentication Architecture](#security--authentication-architecture)
+- [Transaction Management, Consistency & Fault Tolerance](#transaction-management-consistency--fault-tolerance)
+- [Low-Level Design (LLD)](#low-level-design-lld)
+  - [Database-per-Service Schema & ER Model](#database-per-service-schema--er-model)
+  - [Core Orchestration & Client Class Design](#core-orchestration--client-class-design)
+  - [Application Lifecycle State Machine & AI Shortlist Tiers](#application-lifecycle-state-machine--ai-shortlist-tiers)
+  - [Kafka Event Schemas (`common-lib`)](#kafka-event-schemas-common-lib)
 - [AI Capabilities (`job-portal-ai-service`)](#ai-capabilities-job-portal-ai-service)
+- [Container Resource Engineering & Trade-Offs](#container-resource-engineering--trade-offs)
+- [Known Limitations & Production Hardening Roadmap](#known-limitations--production-hardening-roadmap)
 - [Repository Structure](#repository-structure)
 - [Environment Configuration](#environment-configuration)
 - [Running the Platform](#running-the-platform)
@@ -198,12 +216,253 @@ sequenceDiagram
 
 ## Infrastructure & Resilience Patterns
 
-- **Gateway Security & Header Trust Boundary**: `RouteConfig` validates `Authorization: Bearer <token>` using JJWT (`0.12.6`), strips client forgery risk by overwriting `X-User-Id`, `X-User-Email`, and `X-User-Roles` headers, and restricts `/api/admin/**` to `ROLE_ADMIN`.
-- **Circuit Breaker Fallback**: `job-portal-api-gateway` includes `spring-cloud-starter-circuitbreaker-resilience4j` and `FallbackController` (`/fallback`), returning a structured `503 Service Unavailable` JSON payload when downstream routes fail.
-- **Fault-Tolerant Redis Caching**: `RedisConfig` in `job-portal-job-service` implements `CachingConfigurer` with a custom `CacheErrorHandler`. If Redis is offline or unreachable, cache `GET`/`PUT`/`EVICT`/`CLEAR` failures are logged as warnings and requests transparently fall back to PostgreSQL.
+- **Gateway Security & Header Trust Boundary**: `RouteConfig` validates `Authorization: Bearer <token>` using JJWT (`0.12.6`), injects trusted identity headers (`X-User-Id`, `X-User-Email`, `X-User-Roles`) downstream, and restricts `/api/admin/**` to `ROLE_ADMIN`.
+- **Circuit Breaker Dependency & Fallback Endpoint**: `job-portal-api-gateway` includes `spring-cloud-starter-circuitbreaker-resilience4j` and `FallbackController` (`/fallback`), returning a structured `503 Service Unavailable` JSON payload when circuit-breaker fallback routing triggers.
+- **Fault-Tolerant Redis Caching**: `RedisConfig` in `job-portal-job-service` configures a `10-minute` TTL (`Duration.ofMinutes(10)`), skips caching nulls, and attaches a custom `CacheErrorHandler`. If Redis is offline or unreachable, cache `GET`/`PUT`/`EVICT`/`CLEAR` failures are logged as warnings and requests transparently fall back to PostgreSQL.
+- **Background AI Retry & Deterministic Shortlist Tiers**: `ApplicationScreeningService` retries AI scoring up to `3` attempts with incremental backoff (`1s`, `2s`) inside `@Async("screeningExecutor")` and maps scores to `AiShortlistStatus` (`>=90` `AUTO_SHORTLISTED`, `>=75` `REVIEW_RECOMMENDED`, `>=50` `PENDING_REVIEW`, `<50` `LOW_MATCH`).
 - **AI Model Fallback Chain**: `GeminiClient` tries the configured primary model (`gemini-3.8-flash`) and automatically falls back across `gemini-3.5-flash-lite` and `gemini-flash-latest` on rate limits or transient model errors.
-- **Centralized Configuration**: `job-portal-config-server` (`8888`) serves shared JPA/Eureka defaults (`backend/config-repo/application.yaml`) and service-specific configs. Services import it via `optional:configserver:...` so local overrides and Docker environment variables seamlessly supersede defaults.
+- **Centralized Configuration**: `job-portal-config-server` (`8888`) serves shared JPA (`open-in-view: false`, Hibernate dialect) and Eureka defaults (`backend/config-repo/application.yaml`) plus per-service YAML files. Services import it via `optional:configserver:...` so local overrides and Docker environment variables seamlessly supersede defaults.
 - **Per-Service Database Isolation**: Six independent PostgreSQL 16 instances/schemas prevent cross-service table joins and enforce API/event boundaries.
+
+---
+
+## Architecture Decisions & Trade-Offs (ADRs)
+
+### 1. Microservices vs. Modular Monolith
+- **Decision:** Split the backend into 8 domain/support microservices + 3 Spring Cloud infrastructure modules (`discovery`, `config-server`, `gateway`), sharing only DTOs/events/exceptions via `backend/common-lib`.
+- **Why Chosen:** Enables independent scaling of bursty workloads (e.g., `ai-service` and `application-service` during recruitment drives vs. read-heavy `job-service`), fault isolation (an AI outage or SMTP failure never takes down job search), and clear domain ownership.
+- **Alternatives Considered:** A single Spring Boot modular monolith (simpler transactions, single deployment unit, lower RAM footprint).
+- **Trade-Offs Accepted:** Higher operational complexity, inter-service network serialization latency (OpenFeign HTTP hops), eventual consistency across domains, and higher baseline JVM memory usage (~256–512 MB per container).
+
+### 2. Netflix Eureka vs. Consul / ZooKeeper / Kubernetes DNS
+- **Decision:** Use **Netflix Eureka** (`job-portal-service-registry` on `:8761`) with `prefer-ip-address: true` and Spring Cloud LoadBalancer (`lb://...`).
+- **Why Chosen:** Native first-class integration with Spring Cloud OpenFeign and Spring Cloud Gateway MVC. Follows **AP** semantics in CAP: clients cache the registry locally, so existing inter-service traffic continues working even if the registry briefly restarts.
+- **Standalone Dev Tuning:** On the standalone Eureka server, `register-with-eureka: false`, `fetch-registry: false`, `wait-time-in-ms-when-sync-empty: 0`, and `enable-self-preservation: false` are set so a single-node registry boots immediately and evicts crashed containers promptly in Docker/local dev.
+- **Alternatives Considered:**
+  - *Hardcoded URLs / Static Nginx Upstreams:* Breaks across local (`500x`) vs. Docker (`900x`) vs. multi-instance scaling.
+  - *HashiCorp Consul (CP):* Provides KV config + health checks, but adds non-JVM operational tooling and blocks registry writes if consensus quorum drops.
+  - *Kubernetes CoreDNS / Service Discovery:* Preferred if deployed on EKS/AKS—would eliminate the need for running a standalone Eureka server altogether.
+
+### 3. Spring Cloud Gateway MVC + Centralized JWT Edge Validation
+- **Decision:** Use `spring-cloud-starter-gateway-server-webmvc` (`job-portal-api-gateway`) as the single public entry point validating JJWT (`0.12.6`) tokens and passing `X-User-Id`, `X-User-Email`, and `X-User-Roles` downstream.
+- **Why Chosen:** Prevents duplicating JWT parsing/secret distribution across 8 microservices, centralizes CORS (`CorsConfig`) and RBAC (`/api/admin/**` → `ROLE_ADMIN`), and hides internal service ports behind one edge proxy (`:5000` local / `:9000` Docker).
+- **Alternatives Considered:**
+  - *WebFlux Reactive Gateway:* Higher concurrency at extreme scale, but MVC aligns cleanly with servlet-based Spring Boot 4 services and simpler imperative filter logic in `RouteConfig`.
+  - *Validating JWT inside every microservice (Zero-Trust defense-in-depth):* Safer against internal network spoofing if services are ever exposed directly, at the cost of repeating token verification overhead on every hop.
+
+### 4. Synchronous OpenFeign vs. Asynchronous Kafka vs. `@Async` Pools
+- **Decision:** Match the communication primitive to latency tolerance and user expectation:
+  - **OpenFeign (Sync):** Used where caller execution *depends* on immediate data or authorization (`job-service` verifying company ownership; `application-service` verifying job/resume validity before persisting an application).
+  - **Spring `@Async("screeningExecutor")`:** Used on application submission so the candidate doesn't wait 3–10 seconds for PDF byte extraction and Google Gemini scoring.
+  - **Apache Kafka (Async Pub/Sub):** Used for cross-service side effects (`application.status.changed`, `application.note.added`) consumed by `notification-service` for HTML email delivery.
+- **Why Kafka Instead of `@Async` or Direct Feign Call to Notification Service?**
+  - Unlike in-memory `@Async` (lost if the JVM crashes), Kafka persists events durably on disk (`notification-service` consumes with `auto-offset-reset: earliest`), handles traffic spikes via consumer buffering, and allows adding future consumers (e.g., analytics, audit logs, push notifications) without modifying `application-service`.
+- **Alternatives Considered:** RabbitMQ (great for complex routing/task queues, weaker log replay semantics than Kafka) or direct Feign POST to `notification-service` (tightly couples employer UI latency to Gmail SMTP availability).
+
+### 5. Database-per-Service & Local `@Transactional` vs. Distributed 2PC/Saga
+- **Decision:** Every stateful microservice owns its own PostgreSQL 16 database and uses **local Spring `@Transactional`** (`137` annotations across the 6 DB-backed services, distinguishing write transactions from `@Transactional(readOnly = true)` reads). `open-in-view: false` is enforced globally to prevent lazy-loading DB connections during HTTP serialization.
+- **Why Chosen:** Enforces strict loose coupling (zero cross-service foreign keys or schema locks) and keeps local multi-table writes ACID (e.g., `Application` + `ApplicationStatusHistory` inside `ApplicationServiceImpl.createApplication`).
+- **Trade-Offs & Alternatives:** Two-Phase Commit (2PC/XA) guarantees cross-DB atomicity but hurts availability and throughput. Instead, cross-service workflows accept **eventual consistency** (local DB commit + async `@Async` screening or Kafka event).
+
+### 6. Redis Read-Through Caching with Graceful DB Fallback
+- **Decision:** `job-portal-job-service` caches job listings/queries in Redis (`@Cacheable(value = "jobs")`, `@CacheEvict(value = "jobs", allEntries = true)` on writes) with a `10-minute` TTL and `GenericJackson2JsonRedisSerializer`, guarded by a custom `CacheErrorHandler`.
+- **Why Chosen:** Job browsing is heavily read-skewed compared to job creation/updates. If Redis is absent or down (e.g., running `docker-compose.yml` without a Redis container), `RedisConfig.errorHandler()` logs warnings and transparently serves queries from PostgreSQL instead of failing HTTP requests with `500`.
+- **Trade-Offs:** Coarse-grained `allEntries = true` eviction on job writes prioritizes consistency over partial cache retention; under very high write frequency, per-key/paginated cache invalidation or short TTLs would improve cache hit rate.
+
+### 7. Binary Resume Storage (`byte[]` in PostgreSQL) vs. Object Storage (S3/GCS)
+- **Decision:** `job-portal-resume-service` stores uploaded PDF/resume binaries (`UploadedResumeFile.data`) in PostgreSQL (capped at `10 MB` multipart limit), while frontend profile images upload directly to **Cloudinary**.
+- **Why Chosen:** Keeps backend resume uploads self-contained with zero external cloud bucket credentials or CORS/IAM setup required for local/Docker deployments, and keeps Feign binary streaming (`GET /api/resumes/{id}/file`) simple between `resume-service`, `application-service`, and `ai-service`.
+- **Trade-Offs:** Storing BLOBs in PostgreSQL increases DB backup size and memory pressure vs. Amazon S3 / MinIO + signed URLs; migrating `UploadedResumeFile` to S3-compatible storage is straightforward behind `ResumeClient.getResumeFile`.
+
+### 8. Denormalized Preference Writes (`preference-service`)
+- **Decision:** `SaveJobRequest` in `job-portal-preference-service` accepts denormalized job summary fields directly from the client instead of making synchronous Feign calls to `job-service` and `company-service` on every bookmark.
+- **Why Chosen:** Eliminates cascading inter-service read latency and keeps `preference-service` completely decoupled (`0` Feign clients).
+- **Trade-Off:** If a job title or company name changes after bookmarking, saved snapshots remain stale unless refreshed or updated via Kafka events.
+
+---
+
+## Security & Authentication Architecture
+
+1. **Password Security:** `SecurityConfig` (`job-portal-user-service`) hashes local user passwords with `BCryptPasswordEncoder`.
+2. **Stateless JWT + Role Enforcement:**
+   - Successful login/OTP verification/OAuth2 flow issues a signed JWT (JJWT `0.12.6`) containing user ID, email, and role authorities (`ROLE_JOB_SEEKER` / `ROLE_EMPLOYER` / `ROLE_ADMIN`).
+   - API Gateway strips/replaces `X-User-Id`, `X-User-Email`, and `X-User-Roles` on every protected route (`/api/**`), ensuring downstream services only trust Gateway-validated identity headers.
+3. **Hybrid Google OAuth2 + OTP Flow:**
+   - `HttpCookieOAuth2AuthorizationRequestRepository` stores OAuth2 authorization state in browser cookies instead of relying solely on sticky server sessions across Gateway proxies.
+   - `SecurityConfig` enables `SessionCreationPolicy.IF_REQUIRED` only for OAuth2 handshakes and includes a `BeanPostProcessor` (`oauth2RedirectUriNormalizer`) to normalize redirect URIs cleanly between Docker (`:9000`) and local Gateway (`:5000`) ports.
+   - New Google OAuth2 signups still pass through email OTP verification (`MailServiceImpl` via Gmail SMTP `587`, 5-minute OTP expiry) before full activation.
+
+---
+
+## Transaction Management, Consistency & Fault Tolerance
+
+| Failure Scenario | Built-In Mitigation | Resulting System Behavior |
+| :--- | :--- | :--- |
+| **Google Gemini transient error / rate limit** | `GeminiClient` model fallback chain (`gemini-3.8-flash` → `gemini-3.5-flash-lite` → `gemini-flash-latest`) + `ApplicationScreeningService` `3`-attempt retry (`1s`, `2s` backoff) | Async screening retries transparently; if all attempts fail, exception is caught and logged while the application remains safely saved for manual employer re-screening. |
+| **Redis unavailable or timeout** | Custom `CacheErrorHandler` in `RedisConfig` | Logs warning and falls back to PostgreSQL `job_portal_job`; zero downtime on job search/detail endpoints. |
+| **Notification Service down during employer status update** | Kafka durable broker (`application.status.changed`, `application.note.added`) + `auto-offset-reset: earliest` | Employer status update returns immediately; `notification-service` consumes missed messages and delivers HTML emails once it comes back online. |
+| **Eureka temporarily unreachable** | Client-side registry cache inside Gateway and OpenFeign services | Calls to already-discovered service instances continue until Eureka recovers; new instances wait until registry refresh. |
+| **DB write failure during application creation** | Local `@Transactional` in `ApplicationServiceImpl.createApplication` | Rolls back both `Application` and `ApplicationStatusHistory` atomically in `applicationdb`. |
+
+---
+
+## Low-Level Design (LLD)
+
+### Database-per-Service Schema & ER Model
+
+Each stateful microservice owns an isolated PostgreSQL 16 database. **Cross-service relationships are stored as plain `Long` identifiers (e.g., `candidateId`, `jobId`, `companyId`, `employerId`, `resumeId`, `ownerId`) with zero cross-database foreign keys**, while intra-service relationships use JPA `@ManyToOne`, `@ManyToMany`, `@Embedded`, and `@ElementCollection` mappings.
+
+#### Domain Entity Relationships
+
+```mermaid
+erDiagram
+    USERS ||--o{ OTPS : "has (user_id)"
+    COMPANIES ||--o{ COMPANY_LOCATIONS : "has (company_id)"
+    COMPANIES ||--o{ COMPANY_SOCIAL_LINKS : "element collection"
+
+    JOB_CATEGORIES ||--o{ JOBS : "categorizes (category_id)"
+    JOBS }o--o{ JOB_SKILLS : "job_skill_mapping"
+    JOBS }o--o{ JOB_TAGS : "job_tag_mapping"
+
+    RESUMES ||--o{ WORK_EXPERIENCES : "resume_id"
+    RESUMES ||--o{ EDUCATIONS : "resume_id"
+    RESUMES ||--o{ PROJECTS : "resume_id"
+    RESUMES ||--o{ CERTIFICATIONS : "resume_id"
+    RESUMES ||--o{ AWARDS : "resume_id"
+    RESUMES ||--o{ LANGUAGES : "resume_id"
+    RESUMES ||--o{ RESUME_SKILLS : "resume_id"
+    RESUMES ||--o| RESUME_FILES : "resumeId (unique)"
+
+    APPLICATIONS ||--o{ APPLICATION_STATUS_HISTORY : "audit trail (application_id)"
+    APPLICATIONS ||--o{ APPLICATION_NOTES : "internal notes (application_id)"
+    APPLICATIONS ||--o| APPLICATION_SCREENINGS : "application_id (unique)"
+```
+
+#### Table & Constraint Inventory
+
+| Database | Tables | Key Constraints, Embeddings & Cross-Service IDs |
+| :--- | :--- | :--- |
+| **`job_portal_user`** | `users`, `otps` | `users.email` (`UNIQUE`), `role` (`ROLE_ADMIN`, `ROLE_JOB_SEEKER`, `ROLE_EMPLOYER`), `authProvider`, `verified`, `status`, `tokenVersion`; `otps.user_id` FK → `users.id`. |
+| **`job-portal-company`** / **`job_portal_company`** | `companies`, `company_locations`, `company_social_links` | `companies.name`, `slug`, `registrationNumber`, `ownerId` (`UNIQUE`); `ownerId` references `users.id`; `company_locations.company_id` FK → `companies.id`. |
+| **`job_portal_job`** | `jobs`, `job_categories`, `job_skills`, `job_tags`, `job_skill_mapping`, `job_tag_mapping` | `jobs.companyId` and `jobs.employerId` (plain IDs); `@Embedded JobLocation`, `@Embedded SalaryRange`; `jobType`, `workMode`, `experienceLevel`, `status`, `viewCount`, `applicationCount`. |
+| **`job_portal_resume`** | `resumes`, `work_experiences`, `educations`, `projects`, `certifications`, `awards`, `languages`, `resume_skills`, `resume_files`, `resume_parse_jobs` | `resumes.candidateId` (plain ID); `@Embedded PersonalInfo`; `resume_files.resumeId` (`UNIQUE`, stores `file_data` `byte[]`); `resume_parse_jobs` tracks `ParseStatus` (`PENDING`, etc.). |
+| **`job_portal_application`** | `applications`, `application_screenings`, `screening_matched_skills`, `screening_missing_skills`, `screening_strengths`, `screening_concerns`, `application_status_history`, `application_notes` | `uq_candidate_job (candidate_id, job_id)` prevents duplicate applications; denormalized `companyId`, `employerId`, `resumeId`, `aiScore`, `aiShortlistStatus` speed up employer queries without Feign joins; `uq_screening_application (application_id)`. |
+| **`job-portal-preference`** / **`job_portal_preference`** | `saved_jobs`, `job_alerts`, `job_preferences` | `uq_candidate_saved_job (candidate_id, job_id)` + denormalized `companyId`; `uq_candidate_preference (candidate_id)` with `@ElementCollection` criteria lists. |
+
+---
+
+### Core Orchestration & Client Class Design
+
+```mermaid
+classDiagram
+    class RouteConfig {
+        -JwtUtil jwtUtil
+        +authRoutes() RouterFunction
+        +adminRoutes() RouterFunction
+        +userServiceRoutes() RouterFunction
+        +jobServiceRoutes() RouterFunction
+        +applicationServiceRoutes() RouterFunction
+        -jwtAuthFilter(ServerRequest) ServerRequest
+        -requireRole(ServerRequest, String) ServerRequest
+    }
+
+    class ApplicationServiceImpl {
+        -ApplicationRepository applicationRepository
+        -ApplicationScreeningService screeningService
+        -ApplicationEventPublisher eventPublisher
+        -JobClient jobClient
+        -ResumeClient resumeClient
+        -CompanyClient companyClient
+        -UserClient userClient
+        +createApplication(Long, CreateApplicationRequest) ApplicationResponse
+        +updateStatus(Long, Long, UpdateStatusRequest) ApplicationResponse
+        +withdraw(Long, Long, WithdrawApplicationRequest) ApplicationResponse
+    }
+
+    class ApplicationScreeningService {
+        -JobClient jobClient
+        -ResumeClient resumeClient
+        -AiClient aiClient
+        +screenAsync(Long, Long, Long, Long) void
+        +screenNow(Application) void
+        +screenWithManualFile(Application, String, byte[]) void
+        -callAiWithRetry(ScreeningScoreRequest, Long) ScreeningScoreResponse
+        -resolveStatus(int) AiShortlistStatus
+    }
+
+    class ApplicationEventPublisher {
+        +TOPIC_STATUS_CHANGED = "application.status.changed"
+        +TOPIC_NOTE_ADDED = "application.note.added"
+        -KafkaTemplate kafkaTemplate
+        -UserClient userClient
+        -JobClient jobClient
+        -CompanyClient companyClient
+        +publishStatusChanged(Application, ApplicationStatus, String) void
+        +publishNoteAdded(Application) void
+    }
+
+    class NotificationKafkaConsumer {
+        -EmailNotificationService emailService
+        +handleStatusChanged(ApplicationStatusChangedEvent) void
+        +handleNoteAdded(ApplicationNoteAddedEvent) void
+    }
+
+    class GeminiClient {
+        -Client genAiClient
+        -FALLBACK_MODELS
+        -generateWithFallback(String, GenerateContentConfig) String
+    }
+
+    ApplicationServiceImpl --> ApplicationScreeningService : "@Async('screeningExecutor')"
+    ApplicationServiceImpl --> ApplicationEventPublisher : "status change"
+    ApplicationScreeningService --> GeminiClient : "via OpenFeign AiClient"
+    ApplicationEventPublisher ..> NotificationKafkaConsumer : "Kafka Topics"
+```
+
+---
+
+### Application Lifecycle State Machine & AI Shortlist Tiers
+
+1. **Application Status Transitions (`ApplicationStatus` + Append-Only `ApplicationStatusHistory`):**
+
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING : Candidate submits application
+    PENDING --> REVIEWING : Employer opens / moves to review
+    REVIEWING --> SHORTLISTED : Employer shortlists candidate
+    SHORTLISTED --> INTERVIEW_SCHEDULED : Interview scheduled
+    INTERVIEW_SCHEDULED --> HIRED : Offer accepted
+    PENDING --> REJECTED : Employer rejects
+    REVIEWING --> REJECTED : Employer rejects
+    SHORTLISTED --> REJECTED : Employer rejects
+    INTERVIEW_SCHEDULED --> REJECTED : Employer rejects
+    PENDING --> WITHDRAWN : Candidate withdraws
+    REVIEWING --> WITHDRAWN : Candidate withdraws
+    SHORTLISTED --> WITHDRAWN : Candidate withdraws
+    INTERVIEW_SCHEDULED --> WITHDRAWN : Candidate withdraws
+    HIRED --> [*]
+    REJECTED --> [*]
+    WITHDRAWN --> [*]
+```
+
+- Every transition writes an immutable audit row in `application_status_history` (`fromStatus`, `toStatus`, `changedByUserId`, `note`, `changedAt`).
+- Terminal business guards in `ApplicationServiceImpl`: already-`WITHDRAWN` applications cannot have their status updated, and `HIRED` offers cannot be withdrawn by the candidate.
+
+2. **AI Screening Score Rubric (`ApplicationScreeningService.resolveStatus`):**
+   - `NOT_SCREENED`: Initial default on `Application.aiShortlistStatus` before `screenAsync` completes.
+   - `overallScore >= 90` → `AUTO_SHORTLISTED`
+   - `75 <= overallScore < 90` → `REVIEW_RECOMMENDED`
+   - `50 <= overallScore < 75` → `PENDING_REVIEW`
+   - `overallScore < 50` → `LOW_MATCH`
+
+---
+
+### Kafka Event Schemas (`common-lib`)
+
+| Topic | Event DTO (`com.noir.job.common.event`) | Key | Payload Fields |
+| :--- | :--- | :--- | :--- |
+| `application.status.changed` | `ApplicationStatusChangedEvent` | `String.valueOf(applicationId)` | `applicationId`, `candidateId`, `candidateEmail`, `candidateName`, `oldStatus`, `newStatus`, `note`, `jobTitle`, `companyName`, `changedAt` |
+| `application.note.added` | `ApplicationNoteAddedEvent` | `String.valueOf(applicationId)` | `applicationId`, `candidateId`, `candidateEmail`, `candidateName`, `jobTitle`, `companyName`, `addedAt` |
 
 ---
 
@@ -216,6 +475,27 @@ sequenceDiagram
 | **`AiJobController`** | `/api/ai/job` | `/describe`, `/requirements`, `/salary-suggestion`, `/skills-recommendation`, `/responsibilities`, `/benefits`, `/tags-recommendation`, `/match`, `/match-recommendations`, `/match-recommendations-file` | Markdown JD builder, salary benchmarking, skill/tag suggestions, candidate-to-job matching |
 | **`AiSearchController`** | `/api/ai/search` | `/enhance`, `/job-match`, `/alert-suggestion` | Natural-language query parsing into structured search filters, job matching, alert recommendations |
 | **`AiCompanyController`** | `/api/ai/company` | `/describe`, `/taglines` | Company profile description and tagline generation |
+
+---
+
+## Container Resource Engineering & Trade-Offs
+
+- **Bounded Memory & CPU Limits (`docker/docker-compose.yml`):** Every Spring Boot and PostgreSQL 16 container is capped at `mem_limit: 512m` (`mem_reservation: 256m`, `cpus: 0.5`), ZooKeeper at `512m`, and Kafka at `1g` (`1.0` CPU) so the full 19-container topology remains predictable on constrained VMs (e.g., 8–12 GB RAM with swap or cloud free-tier instances).
+- **Dual Kafka Topologies:**
+  - `docker/docker-compose.yml`: Runs `confluentinc/cp-kafka:7.6.1` + `confluentinc/cp-zookeeper:7.6.1` (`KAFKA_ADVERTISED_LISTENERS` split across internal `kafka:9092` and host `localhost:29092`).
+  - `docker/docker-compose.dev.yml`: Runs ZooKeeperless **KRaft** `apache/kafka:4.1.1` (`:9092`/`:9093`) + `redis:7-alpine` (`:6379`) for lightweight local development without containerizing all Spring Boot apps.
+- **Ordered Health-Checked Startup:** `discovery` → `config-server` + DBs/Kafka → domain microservices & `gateway` enforce healthcheck readiness (`depends_on: condition: service_healthy`) to minimize cold-start connection failures.
+
+---
+
+## Known Limitations & Production Hardening Roadmap
+
+1. **Transactional Outbox / `afterCommit` Hook:** Currently `screenAsync(...)` and `ApplicationEventPublisher` are invoked inside `@Transactional` service methods; moving them to `TransactionSynchronizationManager.afterCommit()` or a DB-backed Transactional Outbox prevents rare race conditions where an `@Async` thread or Kafka consumer runs before the parent DB transaction commits, or if Kafka publishing fails after commit.
+2. **Per-Route Resilience4j Wiring in Gateway:** `FallbackController` (`/fallback`) and the Resilience4j Circuit Breaker starter are present in `job-portal-api-gateway`; explicitly attaching per-route `.filter(CircuitBreakerFilterFunctions.circuitBreaker(...))` and rate limiters (e.g., Redis-backed) in `RouteConfig` would actively trip circuits on slow downstream services.
+3. **Database Migrations (Flyway/Liquibase):** Configs currently rely on Hibernate `ddl-auto: update`; production deployments should switch to `validate` paired with versioned Flyway/Liquibase migrations.
+4. **Object Storage Migration for Resumes:** Offloading `UploadedResumeFile.data` (`byte[]` in PostgreSQL) to S3 / MinIO / GCS will reduce database storage growth as candidate volume scales.
+5. **Kafka Dead-Letter Topics (DLT) & Idempotency:** Adding a Spring Kafka DLT + retry backoff (`DefaultErrorHandler`) in `notification-service` ensures permanently failing SMTP payloads are quarantined rather than dropped after catch-and-log.
+6. **Observability Stack:** Adding distributed tracing (`Micrometer Tracing` + Zipkin/OpenTelemetry) across Gateway → OpenFeign → `@Async` → Kafka would allow end-to-end latency profiling per request correlation ID.
 
 ---
 
