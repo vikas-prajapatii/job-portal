@@ -249,7 +249,6 @@ job-portal-main/
 │   ├── package.json                           # React 19, Vite 8, Redux Toolkit, React Router 7, Tailwind CSS 4, Axios
 │   ├── .env.example                           # Frontend environment template
 │   └── src/                                   # UI pages, Redux store, API clients & components
-├── project.md                                 # Feature & architecture roadmap notes
 └── README.md
 ```
 
