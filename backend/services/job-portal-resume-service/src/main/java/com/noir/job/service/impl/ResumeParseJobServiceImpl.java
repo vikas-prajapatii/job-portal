@@ -36,8 +36,7 @@ public class ResumeParseJobServiceImpl implements ResumeParseJobService {
 
     @Override
     @Transactional(readOnly = true)
-    public ResumeParseJobResponse getParseJob(Long jobId, Long candidateId)
-            throws ResourceNotFoundException {
+    public ResumeParseJobResponse getParseJob(Long jobId, Long candidateId) {
         ResumeParseJob job = parseJobRepository.findById(jobId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Parse job not found with id: " + jobId));

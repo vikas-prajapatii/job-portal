@@ -31,8 +31,7 @@ public class ApplicationNoteServiceImpl implements ApplicationNoteService {
     @Override
     @Transactional
     public ApplicationNoteResponse addNote(Long applicationId, Long employerId,
-                                            AddApplicationNoteRequest req)
-            throws ResourceNotFoundException, ApplicationException {
+                                            AddApplicationNoteRequest req) {
         Application application = applicationService
                 .getApplicationEntity(applicationId);
 
@@ -53,8 +52,7 @@ public class ApplicationNoteServiceImpl implements ApplicationNoteService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<ApplicationNoteResponse> getNotesByApplication(Long applicationId, Long employerId)
-            throws ResourceNotFoundException, ApplicationException {
+    public List<ApplicationNoteResponse> getNotesByApplication(Long applicationId, Long employerId) {
         Application application = applicationService.getApplicationEntity(applicationId);
         assertEmployer(application, employerId);
 
@@ -68,8 +66,7 @@ public class ApplicationNoteServiceImpl implements ApplicationNoteService {
 
     @Override
     @Transactional
-    public void deleteNote(Long noteId, Long applicationId, Long employerId)
-            throws ResourceNotFoundException, ApplicationException {
+    public void deleteNote(Long noteId, Long applicationId, Long employerId) {
         Application application = applicationService.getApplicationEntity(applicationId);
         assertEmployer(application, employerId);
 
@@ -87,7 +84,7 @@ public class ApplicationNoteServiceImpl implements ApplicationNoteService {
 
     // ── Private utilities ─────────────────────────────────────────────────────
 
-    private void assertEmployer(Application application, Long employerId) throws ApplicationException {
+    private void assertEmployer(Application application, Long employerId) {
         if (!application.getEmployerId().equals(employerId)) {
             throw new ApplicationException("You are not the employer for this application");
         }

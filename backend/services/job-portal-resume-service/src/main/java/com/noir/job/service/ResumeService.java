@@ -1,7 +1,6 @@
 package com.noir.job.service;
 
 import com.noir.job.common.domain.ResumeVisibility;
-import com.noir.job.common.exception.ResourceNotFoundException;
 import com.noir.job.dto.request.CreateResumeRequest;
 import com.noir.job.dto.request.UpdatePersonalInfoRequest;
 import com.noir.job.dto.request.UpdateResumeRequest;
@@ -19,27 +18,24 @@ public interface ResumeService {
     ResumeResponse uploadResume(Long candidateId, MultipartFile file, String title,
                                 ResumeVisibility visibility, Boolean isDefault);
 
-    UploadedResumeFile getResumeFile(Long resumeId, Long requesterId) throws ResourceNotFoundException;
+    UploadedResumeFile getResumeFile(Long resumeId, Long requesterId);
 
-    ResumeResponse getResumeById(Long resumeId, Long candidateId) throws ResourceNotFoundException;
+    ResumeResponse getResumeById(Long resumeId, Long candidateId);
 
     List<ResumeResponse> getMyResumes(Long candidateId);
 
     ResumeResponse updatePersonalInfo(
             Long resumeId, Long candidateId,
-            UpdatePersonalInfoRequest req)
-            throws ResourceNotFoundException;
+            UpdatePersonalInfoRequest req);
 
     ResumeResponse updateSummary(Long resumeId, Long candidateId,
-                                 String summary)
-            throws ResourceNotFoundException;
+                                 String summary);
 
-    ResumeResponse updateResume(Long resumeId, Long candidateId, UpdateResumeRequest req)
-            throws ResourceNotFoundException;
+    ResumeResponse updateResume(Long resumeId, Long candidateId, UpdateResumeRequest req);
 
-    ResumeResponse setDefaultResume(Long resumeId, Long candidateId) throws ResourceNotFoundException;
+    ResumeResponse setDefaultResume(Long resumeId, Long candidateId);
 
-    void deleteResume(Long resumeId, Long candidateId) throws ResourceNotFoundException;
+    void deleteResume(Long resumeId, Long candidateId);
 
-    Resume getResumeEntity(Long resumeId) throws ResourceNotFoundException;
+    Resume getResumeEntity(Long resumeId);
 }

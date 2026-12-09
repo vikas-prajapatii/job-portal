@@ -1,7 +1,6 @@
 package com.noir.job.controller;
 
 import com.noir.job.common.dto.response.ResumeParseJobResponse;
-import com.noir.job.common.exception.ResourceNotFoundException;
 import com.noir.job.dto.request.ParseResumeRequest;
 import com.noir.job.service.ResumeParseJobService;
 import jakarta.validation.Valid;
@@ -30,7 +29,7 @@ public class ResumeParseJobController {
     @GetMapping("/{jobId}")
     public ResponseEntity<ResumeParseJobResponse> getParseJob(
             @PathVariable Long jobId,
-            @RequestHeader("X-User-Id") Long candidateId) throws ResourceNotFoundException {
+            @RequestHeader("X-User-Id") Long candidateId) {
         return ResponseEntity.ok(parseJobService.getParseJob(jobId, candidateId));
     }
 

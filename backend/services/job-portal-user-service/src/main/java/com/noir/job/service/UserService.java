@@ -2,7 +2,6 @@ package com.noir.job.service;
 
 import com.noir.job.common.domain.Role;
 import com.noir.job.common.dto.response.UserResponse;
-import com.noir.job.common.exception.UserException;
 import com.noir.job.dto.request.UpdateUserRequest;
 import com.noir.job.entity.User;
 
@@ -10,22 +9,22 @@ import java.util.List;
 
 public interface UserService {
 
-    User getUserByEmail(String email) throws UserException;
+    User getUserByEmail(String email);
 
-    User getUserById(Long id) throws UserException;
+    User getUserById(Long id);
 
-    List<User> getUsersByRole(Role role) throws UserException;
+    List<User> getUsersByRole(Role role);
 
-    List<User> getAllUsers() throws UserException;
+    List<User> getAllUsers();
 
-    UserResponse updateProfile(String email, UpdateUserRequest req) throws UserException;
+    UserResponse updateProfile(String email, UpdateUserRequest req);
 
     // ── Admin actions ──────────────────────────────────────────────────────────
-    UserResponse suspendUser(Long id) throws UserException;
+    UserResponse suspendUser(Long id);
 
-    UserResponse activateUser(Long id) throws UserException;
+    UserResponse activateUser(Long id);
 
-    UserResponse deleteUser(Long id) throws UserException;
+    UserResponse deleteUser(Long id);
 
-    UserResponse changeUserRole(Long id, Role role) throws UserException;
+    UserResponse changeUserRole(Long id, Role role);
 }

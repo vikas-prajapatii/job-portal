@@ -2,8 +2,6 @@ package com.noir.job.controller;
 
 import com.noir.job.common.dto.response.ApiResponse;
 import com.noir.job.common.dto.response.JobCategoryResponse;
-import com.noir.job.common.exception.JobException;
-import com.noir.job.common.exception.ResourceNotFoundException;
 import com.noir.job.dto.request.BulkJobCategoryRequest;
 import com.noir.job.dto.request.JobCategoryRequest;
 import com.noir.job.dto.response.BulkJobCategoryResponse;
@@ -25,8 +23,7 @@ public class JobCategoryController {
 
     @PostMapping
     public ResponseEntity<JobCategoryResponse> createCategory(
-            @RequestBody @Valid JobCategoryRequest req)
-            throws JobException, ResourceNotFoundException {
+            @RequestBody @Valid JobCategoryRequest req) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(categoryService.createCategory(req));
     }
@@ -50,27 +47,26 @@ public class JobCategoryController {
 
     @GetMapping("/{id}")
     public ResponseEntity<JobCategoryResponse> getCategoryById(
-            @PathVariable Long id) throws ResourceNotFoundException {
+            @PathVariable Long id) {
         return ResponseEntity.ok(categoryService.getCategoryById(id));
     }
 
     @GetMapping("/slug/{slug}")
     public ResponseEntity<JobCategoryResponse> getCategoryBySlug(
-            @PathVariable String slug) throws ResourceNotFoundException {
+            @PathVariable String slug) {
         return ResponseEntity.ok(categoryService.getCategoryBySlug(slug));
     }
 
     @PutMapping("/{id}")
     public ResponseEntity<JobCategoryResponse> updateCategory(
             @PathVariable Long id,
-            @RequestBody @Valid JobCategoryRequest req)
-            throws ResourceNotFoundException, JobException {
+            @RequestBody @Valid JobCategoryRequest req) {
         return ResponseEntity.ok(categoryService.updateCategory(id, req));
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse> deleteCategory(
-            @PathVariable Long id) throws ResourceNotFoundException {
+            @PathVariable Long id) {
         categoryService.deleteCategory(id);
         return ResponseEntity.ok(new ApiResponse("Category deleted successfully", true));
     }

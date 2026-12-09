@@ -24,8 +24,7 @@ public class EducationServiceImpl implements EducationService {
 
     @Override
     @Transactional
-    public EducationResponse addEducation(Long resumeId, Long candidateId, AddEducationRequest req)
-            throws ResourceNotFoundException {
+    public EducationResponse addEducation(Long resumeId, Long candidateId, AddEducationRequest req) {
         Resume resume = resumeService.getResumeEntity(resumeId);
         assertOwner(resume, candidateId, resumeId);
 
@@ -47,7 +46,7 @@ public class EducationServiceImpl implements EducationService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<EducationResponse> getEducations(Long resumeId) throws ResourceNotFoundException {
+    public List<EducationResponse> getEducations(Long resumeId) {
         resumeService.getResumeEntity(resumeId);
         return educationRepository.findByResume_IdOrderByDisplayOrderAsc(resumeId)
                 .stream().map(ResumeMapper::toEducationResponse).toList();
@@ -56,7 +55,7 @@ public class EducationServiceImpl implements EducationService {
     @Override
     @Transactional
     public EducationResponse updateEducation(Long educationId, Long resumeId, Long candidateId,
-            AddEducationRequest req) throws ResourceNotFoundException {
+            AddEducationRequest req) {
         Education edu = getEducationEntity(educationId, resumeId);
         assertOwner(edu.getResume(), candidateId, resumeId);
 
@@ -75,15 +74,13 @@ public class EducationServiceImpl implements EducationService {
 
     @Override
     @Transactional
-    public void deleteEducation(Long educationId, Long resumeId, Long candidateId)
-            throws ResourceNotFoundException {
+    public void deleteEducation(Long educationId, Long resumeId, Long candidateId) {
         Education edu = getEducationEntity(educationId, resumeId);
         assertOwner(edu.getResume(), candidateId, resumeId);
         educationRepository.delete(edu);
     }
 
-    private Education getEducationEntity(Long educationId, Long resumeId)
-            throws ResourceNotFoundException {
+    private Education getEducationEntity(Long educationId, Long resumeId) {
         Education edu = educationRepository.findById(educationId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Education not found with id: " + educationId));
@@ -93,8 +90,7 @@ public class EducationServiceImpl implements EducationService {
         return edu;
     }
 
-    private void assertOwner(Resume resume, Long candidateId, Long resumeId)
-            throws ResourceNotFoundException {
+    private void assertOwner(Resume resume, Long candidateId, Long resumeId) {
         if (!resume.getCandidateId().equals(candidateId)) {
             throw new ResourceNotFoundException("Resume not found with id: " + resumeId);
         }

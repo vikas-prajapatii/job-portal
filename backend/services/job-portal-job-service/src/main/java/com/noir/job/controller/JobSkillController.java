@@ -3,8 +3,6 @@ package com.noir.job.controller;
 import com.noir.job.common.domain.SkillCategory;
 import com.noir.job.common.dto.response.ApiResponse;
 import com.noir.job.common.dto.response.JobSkillResponse;
-import com.noir.job.common.exception.JobException;
-import com.noir.job.common.exception.ResourceNotFoundException;
 import com.noir.job.dto.request.BulkJobSkillRequest;
 import com.noir.job.dto.request.JobSkillRequest;
 import com.noir.job.dto.response.BulkJobSkillResponse;
@@ -26,7 +24,7 @@ public class JobSkillController {
 
     @PostMapping
     public ResponseEntity<JobSkillResponse> createSkill(
-            @RequestBody @Valid JobSkillRequest req) throws JobException {
+            @RequestBody @Valid JobSkillRequest req) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(skillService.createSkill(req));
     }
@@ -57,21 +55,20 @@ public class JobSkillController {
 
     @GetMapping("/{id}")
     public ResponseEntity<JobSkillResponse> getSkillById(
-            @PathVariable Long id) throws ResourceNotFoundException {
+            @PathVariable Long id) {
         return ResponseEntity.ok(skillService.getSkillById(id));
     }
 
     @PutMapping("/{id}")
     public ResponseEntity<JobSkillResponse> updateSkill(
             @PathVariable Long id,
-            @RequestBody @Valid JobSkillRequest req)
-            throws ResourceNotFoundException, JobException {
+            @RequestBody @Valid JobSkillRequest req) {
         return ResponseEntity.ok(skillService.updateSkill(id, req));
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse> deleteSkill(
-            @PathVariable Long id) throws ResourceNotFoundException {
+            @PathVariable Long id) {
         skillService.deleteSkill(id);
         return ResponseEntity.ok(new ApiResponse("Skill deleted successfully", true));
     }

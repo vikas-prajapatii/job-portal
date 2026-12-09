@@ -2,7 +2,6 @@ package com.noir.job.controller;
 
 import com.noir.job.common.dto.response.ApiResponse;
 import com.noir.job.common.dto.response.ResumeSkillResponse;
-import com.noir.job.common.exception.ResourceNotFoundException;
 import com.noir.job.dto.request.AddResumeSkillRequest;
 import com.noir.job.service.ResumeSkillService;
 import jakarta.validation.Valid;
@@ -24,14 +23,14 @@ public class ResumeSkillController {
     public ResponseEntity<ResumeSkillResponse> addSkill(
             @PathVariable Long resumeId,
             @RequestHeader("X-User-Id") Long candidateId,
-            @RequestBody @Valid AddResumeSkillRequest req) throws ResourceNotFoundException {
+            @RequestBody @Valid AddResumeSkillRequest req) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(resumeSkillService.addSkill(resumeId, candidateId, req));
     }
 
     @GetMapping
     public ResponseEntity<List<ResumeSkillResponse>> getSkills(
-            @PathVariable Long resumeId) throws ResourceNotFoundException {
+            @PathVariable Long resumeId) {
         return ResponseEntity.ok(resumeSkillService.getSkills(resumeId));
     }
 
@@ -40,7 +39,7 @@ public class ResumeSkillController {
             @PathVariable Long resumeId,
             @PathVariable Long skillId,
             @RequestHeader("X-User-Id") Long candidateId,
-            @RequestBody @Valid AddResumeSkillRequest req) throws ResourceNotFoundException {
+            @RequestBody @Valid AddResumeSkillRequest req) {
         return ResponseEntity.ok(
                 resumeSkillService.updateSkill(skillId, resumeId, candidateId, req));
     }
@@ -49,7 +48,7 @@ public class ResumeSkillController {
     public ResponseEntity<ApiResponse> deleteSkill(
             @PathVariable Long resumeId,
             @PathVariable Long skillId,
-            @RequestHeader("X-User-Id") Long candidateId) throws ResourceNotFoundException {
+            @RequestHeader("X-User-Id") Long candidateId) {
         resumeSkillService.deleteSkill(skillId, resumeId, candidateId);
         return ResponseEntity.ok(new ApiResponse("Skill deleted successfully", true));
     }

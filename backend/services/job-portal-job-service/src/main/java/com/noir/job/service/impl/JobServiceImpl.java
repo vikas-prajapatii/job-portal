@@ -57,8 +57,7 @@ public class JobServiceImpl implements JobService {
     @Override
     @Transactional
     @CacheEvict(value = "jobs", allEntries = true)
-    public JobResponse createJob(Long employerId, JobRequest req)
-            throws ResourceNotFoundException, JobException {
+    public JobResponse createJob(Long employerId, JobRequest req) {
         CompanyResponse company;
         try {
             company = companyClient.getMyCompany(employerId);
@@ -141,13 +140,13 @@ public class JobServiceImpl implements JobService {
 
     @Override
     @Transactional(readOnly = true)
-    public JobResponse getJobById(Long id) throws ResourceNotFoundException {
+    public JobResponse getJobById(Long id) {
         return convertToResponse(getJobEntityById(id));
     }
 
     @Override
     @Transactional(readOnly = true)
-    public JobSummaryResponse getJobSummaryById(Long id) throws ResourceNotFoundException {
+    public JobSummaryResponse getJobSummaryById(Long id) {
         return JobMapper.toSummaryResponse(getJobEntityById(id));
     }
 
@@ -166,7 +165,7 @@ public class JobServiceImpl implements JobService {
     }
 
     @Override
-    public List<JobResponse> aiSearch(AiSearchRequest req) throws JobException {
+    public List<JobResponse> aiSearch(AiSearchRequest req) {
         throw new JobException("AI search is not yet implemented");
     }
 
@@ -207,8 +206,7 @@ public class JobServiceImpl implements JobService {
     @Override
     @Transactional
     @CacheEvict(value = "jobs", allEntries = true)
-    public JobResponse updateJob(Long jobId, Long employerId, JobRequest req)
-            throws ResourceNotFoundException, JobException {
+    public JobResponse updateJob(Long jobId, Long employerId, JobRequest req) {
         Job job = getJobEntityById(jobId);
         assertEmployer(job, employerId);
 
@@ -245,8 +243,7 @@ public class JobServiceImpl implements JobService {
     @Override
     @Transactional
     @CacheEvict(value = "jobs", allEntries = true)
-    public JobResponse publishJob(Long jobId, Long employerId)
-            throws ResourceNotFoundException, JobException {
+    public JobResponse publishJob(Long jobId, Long employerId) {
         Job job = getJobEntityById(jobId);
         assertEmployer(job, employerId);
         if (job.getStatus() == JobStatus.CLOSED || job.getStatus() == JobStatus.EXPIRED) {
@@ -261,8 +258,7 @@ public class JobServiceImpl implements JobService {
     @Override
     @Transactional
     @CacheEvict(value = "jobs", allEntries = true)
-    public JobResponse closeJob(Long jobId, Long employerId)
-            throws ResourceNotFoundException, JobException {
+    public JobResponse closeJob(Long jobId, Long employerId) {
         Job job = getJobEntityById(jobId);
         assertEmployer(job, employerId);
         job.setStatus(JobStatus.CLOSED);
@@ -276,8 +272,7 @@ public class JobServiceImpl implements JobService {
     @Override
     @Transactional
     @CacheEvict(value = "jobs", allEntries = true)
-    public void deleteJob(Long jobId, Long employerId)
-            throws ResourceNotFoundException, JobException {
+    public void deleteJob(Long jobId, Long employerId) {
         Job job = getJobEntityById(jobId);
         assertEmployer(job, employerId);
         jobRepository.delete(job);
@@ -287,7 +282,7 @@ public class JobServiceImpl implements JobService {
 
     @Override
     @Transactional
-    public void incrementViewCount(Long jobId) throws ResourceNotFoundException {
+    public void incrementViewCount(Long jobId) {
         Job job = getJobEntityById(jobId);
         job.setViewCount(job.getViewCount() + 1);
         jobRepository.save(job);
@@ -295,7 +290,7 @@ public class JobServiceImpl implements JobService {
 
     @Override
     @Transactional
-    public void incrementApplicationCount(Long jobId) throws ResourceNotFoundException {
+    public void incrementApplicationCount(Long jobId) {
         Job job = getJobEntityById(jobId);
         job.setApplicationCount(job.getApplicationCount() + 1);
         jobRepository.save(job);
@@ -305,14 +300,14 @@ public class JobServiceImpl implements JobService {
 
     @Override
     @Transactional(readOnly = true)
-    public Job getJobEntityById(Long id) throws ResourceNotFoundException {
+    public Job getJobEntityById(Long id) {
         return jobRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Job not found with id: " + id));
     }
 
     // ── Private utilities ─────────────────────────────────────────────────────
 
-    private void assertEmployer(Job job, Long employerId) throws JobException {
+    private void assertEmployer(Job job, Long employerId) {
         if (!job.getEmployerId().equals(employerId)) {
             throw new JobException("You are not the employer who posted this job");
         }

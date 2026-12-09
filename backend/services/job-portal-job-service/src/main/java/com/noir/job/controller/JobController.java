@@ -3,8 +3,6 @@ package com.noir.job.controller;
 import com.noir.job.common.dto.response.ApiResponse;
 import com.noir.job.common.dto.response.JobResponse;
 import com.noir.job.common.dto.response.JobSummaryResponse;
-import com.noir.job.common.exception.JobException;
-import com.noir.job.common.exception.ResourceNotFoundException;
 import com.noir.job.dto.request.AiSearchRequest;
 import com.noir.job.dto.request.BulkJobRequest;
 import com.noir.job.dto.request.JobRequest;
@@ -31,8 +29,7 @@ public class JobController {
     @PostMapping
     public ResponseEntity<JobResponse> createJob(
             @RequestHeader("X-User-Id") Long employerId,
-            @RequestBody @Valid JobRequest req)
-            throws ResourceNotFoundException, JobException {
+            @RequestBody @Valid JobRequest req) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(jobService.createJob(employerId, req));
     }
@@ -57,7 +54,7 @@ public class JobController {
 
     @GetMapping("/{id}")
     public ResponseEntity<JobResponse> getJobById(
-            @PathVariable Long id) throws ResourceNotFoundException {
+            @PathVariable Long id) {
         jobService.incrementViewCount(id);
         return ResponseEntity.ok(jobService.getJobById(id));
     }
@@ -65,7 +62,7 @@ public class JobController {
     /** Internal endpoint — used by other services via Feign to get a lightweight job card. */
     @GetMapping("/{id}/summary")
     public ResponseEntity<JobSummaryResponse> getJobSummaryById(
-            @PathVariable Long id) throws ResourceNotFoundException {
+            @PathVariable Long id) {
         return ResponseEntity.ok(jobService.getJobSummaryById(id));
     }
 
@@ -95,7 +92,7 @@ public class JobController {
      */
     @PostMapping("/search")
     public ResponseEntity<List<JobResponse>> aiSearch(
-            @RequestBody @Valid AiSearchRequest req) throws JobException {
+            @RequestBody @Valid AiSearchRequest req) {
         return ResponseEntity.ok(jobService.aiSearch(req));
     }
 
@@ -129,8 +126,7 @@ public class JobController {
     public ResponseEntity<JobResponse> updateJob(
             @PathVariable Long id,
             @RequestHeader("X-User-Id") Long employerId,
-            @RequestBody @Valid JobRequest req)
-            throws ResourceNotFoundException, JobException {
+            @RequestBody @Valid JobRequest req) {
         return ResponseEntity.ok(jobService.updateJob(id, employerId, req));
     }
 
@@ -139,16 +135,14 @@ public class JobController {
     @PatchMapping("/{id}/publish")
     public ResponseEntity<JobResponse> publishJob(
             @PathVariable Long id,
-            @RequestHeader("X-User-Id") Long employerId)
-            throws ResourceNotFoundException, JobException {
+            @RequestHeader("X-User-Id") Long employerId) {
         return ResponseEntity.ok(jobService.publishJob(id, employerId));
     }
 
     @PatchMapping("/{id}/close")
     public ResponseEntity<JobResponse> closeJob(
             @PathVariable Long id,
-            @RequestHeader("X-User-Id") Long employerId)
-            throws ResourceNotFoundException, JobException {
+            @RequestHeader("X-User-Id") Long employerId) {
         return ResponseEntity.ok(jobService.closeJob(id, employerId));
     }
 
@@ -156,7 +150,7 @@ public class JobController {
 
     @PatchMapping("/{id}/increment-applications")
     public ResponseEntity<ApiResponse> incrementApplicationCount(
-            @PathVariable Long id) throws ResourceNotFoundException {
+            @PathVariable Long id) {
         jobService.incrementApplicationCount(id);
         return ResponseEntity.ok(new ApiResponse("Application count updated", true));
     }
@@ -166,8 +160,7 @@ public class JobController {
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse> deleteJob(
             @PathVariable Long id,
-            @RequestHeader("X-User-Id") Long employerId)
-            throws ResourceNotFoundException, JobException {
+            @RequestHeader("X-User-Id") Long employerId) {
         jobService.deleteJob(id, employerId);
         return ResponseEntity.ok(new ApiResponse("Job deleted successfully", true));
     }

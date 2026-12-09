@@ -2,8 +2,6 @@ package com.noir.job.service;
 
 import com.noir.job.common.domain.SkillCategory;
 import com.noir.job.common.dto.response.JobSkillResponse;
-import com.noir.job.common.exception.JobException;
-import com.noir.job.common.exception.ResourceNotFoundException;
 import com.noir.job.dto.request.BulkJobSkillRequest;
 import com.noir.job.dto.request.JobSkillRequest;
 import com.noir.job.dto.response.BulkJobSkillResponse;
@@ -14,7 +12,7 @@ import java.util.Set;
 
 public interface JobSkillService {
 
-    JobSkillResponse createSkill(JobSkillRequest req) throws JobException;
+    JobSkillResponse createSkill(JobSkillRequest req);
 
     BulkJobSkillResponse createSkillsBulk(BulkJobSkillRequest req);
 
@@ -24,13 +22,12 @@ public interface JobSkillService {
 
     List<JobSkillResponse> searchSkills(String keyword);
 
-    JobSkillResponse getSkillById(Long id) throws ResourceNotFoundException;
+    JobSkillResponse getSkillById(Long id);
 
-    JobSkillResponse updateSkill(Long id, JobSkillRequest req)
-            throws ResourceNotFoundException, JobException;
+    JobSkillResponse updateSkill(Long id, JobSkillRequest req);
 
-    void deleteSkill(Long id) throws ResourceNotFoundException;
+    void deleteSkill(Long id);
 
     /** Used internally to load skills by IDs for job creation. */
-    Set<JobSkill> getSkillEntitiesByIds(Set<Long> ids) throws ResourceNotFoundException;
+    Set<JobSkill> getSkillEntitiesByIds(Set<Long> ids);
 }

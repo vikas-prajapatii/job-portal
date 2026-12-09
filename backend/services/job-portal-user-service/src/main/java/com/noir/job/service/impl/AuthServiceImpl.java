@@ -5,7 +5,6 @@ import com.noir.job.common.domain.Role;
 import com.noir.job.common.domain.UserStatus;
 import com.noir.job.common.dto.request.LoginRequest;
 import com.noir.job.common.dto.response.AuthResponse;
-import com.noir.job.common.exception.UserException;
 import com.noir.job.dto.request.SignupRequest;
 import com.noir.job.dto.request.ForgotPasswordRequest;
 import com.noir.job.dto.request.ResetPasswordRequest;
@@ -57,7 +56,7 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional
-    public AuthResponse signup(SignupRequest req) throws UserException {
+    public AuthResponse signup(SignupRequest req) {
         String normalizedEmail = req.getEmail().trim().toLowerCase();
 
         if (req.getRole() == Role.ROLE_ADMIN) {
@@ -95,7 +94,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
-    public AuthResponse login(LoginRequest req) throws UserException {
+    public AuthResponse login(LoginRequest req) {
         User user = authenticate(req.getEmail(), req.getPassword());
         Authentication authentication = new UsernamePasswordAuthenticationToken(
                 user.getEmail(),
@@ -121,7 +120,7 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional
-    public ApiResponse<String> forgotPassword(ForgotPasswordRequest request) throws UserException {
+    public ApiResponse<String> forgotPassword(ForgotPasswordRequest request) {
         String normalizedEmail = request.getEmail().trim().toLowerCase();
         User user = userRepository.findByEmail(normalizedEmail);
         if (user == null || user.getStatus() == UserStatus.DELETED) {
@@ -148,7 +147,7 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional
-    public ApiResponse<String> resetPassword(ResetPasswordRequest request) throws UserException {
+    public ApiResponse<String> resetPassword(ResetPasswordRequest request) {
         User user = userRepository.findByResetToken(request.getToken())
                 .orElseThrow(() -> new InvalidTokenException("Invalid or expired reset token"));
 
@@ -170,7 +169,7 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional
-    public AuthResponse verifyOtp(VerifyOtpRequest request) throws UserException {
+    public AuthResponse verifyOtp(VerifyOtpRequest request) {
         String normalizedEmail = request.getEmail().trim().toLowerCase();
         otpService.verifyOtp(normalizedEmail, request.getOtp());
 
@@ -199,7 +198,7 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional
-    public ApiResponse<String> resendOtp(ResendOtpRequest request) throws UserException {
+    public ApiResponse<String> resendOtp(ResendOtpRequest request) {
         String normalizedEmail = request.getEmail().trim().toLowerCase();
         User user = userRepository.findByEmail(normalizedEmail);
         if (user == null || user.getStatus() == UserStatus.DELETED) {
@@ -220,7 +219,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
-    public AuthResponse refreshToken(RefreshTokenRequest request) throws UserException {
+    public AuthResponse refreshToken(RefreshTokenRequest request) {
         String email;
         try {
             email = jwtProvider.extractEmail(request.getRefreshToken());
@@ -257,7 +256,7 @@ public class AuthServiceImpl implements AuthService {
         return response;
     }
 
-    private User authenticate(String email, String password) throws UserException {
+    private User authenticate(String email, String password) {
         String normalizedEmail = email == null ? "" : email.trim().toLowerCase();
         User user = userRepository.findByEmail(normalizedEmail);
         if (user == null || user.getStatus() == UserStatus.DELETED) {

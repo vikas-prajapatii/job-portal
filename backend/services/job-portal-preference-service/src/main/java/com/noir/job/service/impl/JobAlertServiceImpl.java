@@ -44,8 +44,7 @@ public class JobAlertServiceImpl implements JobAlertService {
 
     @Override
     @Transactional(readOnly = true)
-    public JobAlertResponse getAlertById(Long alertId, Long candidateId)
-            throws ResourceNotFoundException {
+    public JobAlertResponse getAlertById(Long alertId, Long candidateId) {
         return PreferenceMapper.toAlertResponse(getAlertEntity(alertId, candidateId));
     }
 
@@ -58,8 +57,7 @@ public class JobAlertServiceImpl implements JobAlertService {
 
     @Override
     @Transactional
-    public JobAlertResponse updateAlert(Long alertId, Long candidateId, UpdateJobAlertRequest req)
-            throws ResourceNotFoundException {
+    public JobAlertResponse updateAlert(Long alertId, Long candidateId, UpdateJobAlertRequest req) {
         JobAlert alert = getAlertEntity(alertId, candidateId);
 
         if (req.getAlertName() != null) alert.setAlertName(req.getAlertName());
@@ -80,20 +78,19 @@ public class JobAlertServiceImpl implements JobAlertService {
 
     @Override
     @Transactional
-    public void deleteAlert(Long alertId, Long candidateId) throws ResourceNotFoundException {
+    public void deleteAlert(Long alertId, Long candidateId) {
         alertRepository.delete(getAlertEntity(alertId, candidateId));
     }
 
     @Override
     @Transactional
-    public JobAlertResponse toggleAlert(Long alertId, Long candidateId)
-            throws ResourceNotFoundException {
+    public JobAlertResponse toggleAlert(Long alertId, Long candidateId) {
         JobAlert alert = getAlertEntity(alertId, candidateId);
         alert.setIsActive(!alert.getIsActive());
         return PreferenceMapper.toAlertResponse(alertRepository.save(alert));
     }
 
-    private JobAlert getAlertEntity(Long alertId, Long candidateId) throws ResourceNotFoundException {
+    private JobAlert getAlertEntity(Long alertId, Long candidateId) {
         JobAlert alert = alertRepository.findById(alertId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Job alert not found with id: " + alertId));

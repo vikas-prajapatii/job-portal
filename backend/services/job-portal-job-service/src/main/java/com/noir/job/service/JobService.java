@@ -2,8 +2,6 @@ package com.noir.job.service;
 
 import com.noir.job.common.dto.response.JobResponse;
 import com.noir.job.common.dto.response.JobSummaryResponse;
-import com.noir.job.common.exception.JobException;
-import com.noir.job.common.exception.ResourceNotFoundException;
 import com.noir.job.dto.request.AiSearchRequest;
 import com.noir.job.dto.request.BulkJobRequest;
 import com.noir.job.dto.request.JobRequest;
@@ -15,20 +13,19 @@ import java.util.List;
 
 public interface JobService {
 
-    JobResponse createJob(Long employerId, JobRequest req)
-            throws ResourceNotFoundException, JobException;
+    JobResponse createJob(Long employerId, JobRequest req);
 
 
     BulkJobResponse createJobsBulk(Long employerId, BulkJobRequest req);
 
-    JobResponse getJobById(Long id) throws ResourceNotFoundException;
+    JobResponse getJobById(Long id);
 
-    JobSummaryResponse getJobSummaryById(Long id) throws ResourceNotFoundException;
+    JobSummaryResponse getJobSummaryById(Long id);
 
     List<JobResponse> getJobs(JobSearchRequest req);
 
 
-    List<JobResponse> aiSearch(AiSearchRequest req) throws JobException;
+    List<JobResponse> aiSearch(AiSearchRequest req);
 
     List<JobResponse> getJobsByCompany(Long companyId);
 
@@ -36,23 +33,19 @@ public interface JobService {
 
     List<JobResponse> getJobsByCategory(Long categoryId);
 
-    JobResponse updateJob(Long jobId, Long employerId, JobRequest req)
-            throws ResourceNotFoundException, JobException;
+    JobResponse updateJob(Long jobId, Long employerId, JobRequest req);
 
-    JobResponse publishJob(Long jobId, Long employerId)
-            throws ResourceNotFoundException, JobException;
+    JobResponse publishJob(Long jobId, Long employerId);
 
-    JobResponse closeJob(Long jobId, Long employerId)
-            throws ResourceNotFoundException, JobException;
+    JobResponse closeJob(Long jobId, Long employerId);
 
-    void deleteJob(Long jobId, Long employerId)
-            throws ResourceNotFoundException, JobException;
+    void deleteJob(Long jobId, Long employerId);
 
-    void incrementViewCount(Long jobId) throws ResourceNotFoundException;
+    void incrementViewCount(Long jobId);
 
-    void incrementApplicationCount(Long jobId) throws ResourceNotFoundException;
+    void incrementApplicationCount(Long jobId);
 
     List<JobResponse> getAllJobsAdmin();
 
-    Job getJobEntityById(Long id) throws ResourceNotFoundException;
+    Job getJobEntityById(Long id);
 }

@@ -2,8 +2,6 @@ package com.noir.job.controller;
 
 import com.noir.job.common.dto.response.ApiResponse;
 import com.noir.job.common.dto.response.ApplicationNoteResponse;
-import com.noir.job.common.exception.ApplicationException;
-import com.noir.job.common.exception.ResourceNotFoundException;
 import com.noir.job.dto.request.AddApplicationNoteRequest;
 import com.noir.job.service.ApplicationNoteService;
 import jakarta.validation.Valid;
@@ -25,8 +23,7 @@ public class ApplicationNoteController {
     public ResponseEntity<ApplicationNoteResponse> addNote(
             @PathVariable Long applicationId,
             @RequestHeader("X-User-Id") Long employerId,
-            @RequestBody @Valid AddApplicationNoteRequest req)
-            throws ResourceNotFoundException, ApplicationException {
+            @RequestBody @Valid AddApplicationNoteRequest req) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(noteService.addNote(applicationId, employerId, req));
     }
@@ -34,8 +31,7 @@ public class ApplicationNoteController {
     @GetMapping
     public ResponseEntity<List<ApplicationNoteResponse>> getNotes(
             @PathVariable Long applicationId,
-            @RequestHeader("X-User-Id") Long employerId)
-            throws ResourceNotFoundException, ApplicationException {
+            @RequestHeader("X-User-Id") Long employerId) {
         return ResponseEntity.ok(noteService.getNotesByApplication(applicationId, employerId));
     }
 
@@ -43,8 +39,7 @@ public class ApplicationNoteController {
     public ResponseEntity<ApiResponse> deleteNote(
             @PathVariable Long applicationId,
             @PathVariable Long noteId,
-            @RequestHeader("X-User-Id") Long employerId)
-            throws ResourceNotFoundException, ApplicationException {
+            @RequestHeader("X-User-Id") Long employerId) {
         noteService.deleteNote(noteId, applicationId, employerId);
         return ResponseEntity.ok(new ApiResponse("Note deleted successfully", true));
     }

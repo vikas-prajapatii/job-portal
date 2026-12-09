@@ -2,8 +2,6 @@ package com.noir.job.controller;
 
 import com.noir.job.common.dto.response.ApiResponse;
 import com.noir.job.common.dto.response.ApplicationResponse;
-import com.noir.job.common.exception.ApplicationException;
-import com.noir.job.common.exception.ResourceNotFoundException;
 import com.noir.job.dto.request.CompanyApplicationFilterRequest;
 import com.noir.job.dto.request.CreateApplicationRequest;
 import com.noir.job.dto.request.UpdateApplicationStatusRequest;
@@ -31,8 +29,7 @@ public class ApplicationController {
     @PostMapping
     public ResponseEntity<ApplicationResponse> createApplication(
             @RequestHeader("X-User-Id") Long candidateId,
-            @RequestBody @Valid CreateApplicationRequest req)
-            throws ApplicationException {
+            @RequestBody @Valid CreateApplicationRequest req) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(applicationService.createApplication(candidateId, req));
     }
@@ -41,7 +38,7 @@ public class ApplicationController {
 
     @GetMapping("/{id}")
     public ResponseEntity<ApplicationResponse> getApplicationById(
-            @PathVariable Long id) throws ResourceNotFoundException {
+            @PathVariable Long id) {
         return ResponseEntity.ok(applicationService.getApplicationById(id));
     }
 
@@ -68,7 +65,7 @@ public class ApplicationController {
     @GetMapping("/company")
     public ResponseEntity<List<ApplicationResponse>> getApplicationsForCompany(
             @RequestHeader("X-User-Id") Long userId,
-            @ModelAttribute CompanyApplicationFilterRequest filter) throws ResourceNotFoundException {
+            @ModelAttribute CompanyApplicationFilterRequest filter) {
         return ResponseEntity.ok(applicationService.getApplicationsForCompany(
                 userId, filter));
     }
@@ -79,8 +76,7 @@ public class ApplicationController {
     public ResponseEntity<ApplicationResponse> updateStatus(
             @PathVariable Long id,
             @RequestHeader("X-User-Id") Long employerId,
-            @RequestBody @Valid UpdateApplicationStatusRequest req)
-            throws ResourceNotFoundException, ApplicationException {
+            @RequestBody @Valid UpdateApplicationStatusRequest req) {
         return ResponseEntity.ok(applicationService.updateStatus(id, employerId, req));
     }
 
@@ -88,8 +84,7 @@ public class ApplicationController {
     public ResponseEntity<ApplicationResponse> withdraw(
             @PathVariable Long id,
             @RequestHeader("X-User-Id") Long candidateId,
-            @RequestBody WithdrawApplicationRequest req)
-            throws ResourceNotFoundException, ApplicationException {
+            @RequestBody WithdrawApplicationRequest req) {
         return ResponseEntity.ok(applicationService.withdraw(id, candidateId, req));
     }
 
@@ -98,24 +93,21 @@ public class ApplicationController {
     @PatchMapping("/{id}/read")
     public ResponseEntity<ApplicationResponse> markAsRead(
             @PathVariable Long id,
-            @RequestHeader("X-User-Id") Long employerId)
-            throws ResourceNotFoundException, ApplicationException {
+            @RequestHeader("X-User-Id") Long employerId) {
         return ResponseEntity.ok(applicationService.markAsRead(id, employerId));
     }
 
     @PatchMapping("/{id}/star")
     public ResponseEntity<ApplicationResponse> toggleStar(
             @PathVariable Long id,
-            @RequestHeader("X-User-Id") Long employerId)
-            throws ResourceNotFoundException, ApplicationException {
+            @RequestHeader("X-User-Id") Long employerId) {
         return ResponseEntity.ok(applicationService.toggleStar(id, employerId));
     }
 
     @PostMapping("/{id}/rescreen")
     public ResponseEntity<ApplicationResponse> rescreenApplication(
             @PathVariable Long id,
-            @RequestHeader("X-User-Id") Long employerId)
-            throws ResourceNotFoundException, ApplicationException {
+            @RequestHeader("X-User-Id") Long employerId) {
         return ResponseEntity.ok(applicationService.rescreenApplication(id, employerId));
     }
 
@@ -123,16 +115,14 @@ public class ApplicationController {
     public ResponseEntity<ApplicationResponse> rescreenApplicationWithFile(
             @PathVariable Long id,
             @RequestHeader("X-User-Id") Long employerId,
-            @RequestParam("file") MultipartFile file)
-            throws ResourceNotFoundException, ApplicationException {
+            @RequestParam("file") MultipartFile file) {
         return ResponseEntity.ok(applicationService.rescreenApplicationWithFile(id, employerId, file));
     }
 
     @GetMapping("/{id}/resume")
     public ResponseEntity<com.noir.job.common.dto.response.ResumeResponse> getCandidateResume(
             @PathVariable Long id,
-            @RequestHeader("X-User-Id") Long employerId)
-            throws ResourceNotFoundException, ApplicationException {
+            @RequestHeader("X-User-Id") Long employerId) {
         return ResponseEntity.ok(applicationService.getCandidateResume(id, employerId));
     }
 
@@ -140,15 +130,13 @@ public class ApplicationController {
     public ResponseEntity<byte[]> getCandidateResumeFile(
             @PathVariable Long id,
             @RequestHeader("X-User-Id") Long employerId,
-            @RequestParam(value = "download", defaultValue = "false") boolean download)
-            throws ResourceNotFoundException, ApplicationException {
+            @RequestParam(value = "download", defaultValue = "false") boolean download) {
         return applicationService.getCandidateResumeFile(id, employerId, download);
     }
 
     @PostMapping("/company/rescreen")
     public ResponseEntity<List<ApplicationResponse>> rescreenCompanyApplications(
-            @RequestHeader("X-User-Id") Long employerId)
-            throws ResourceNotFoundException {
+            @RequestHeader("X-User-Id") Long employerId) {
         return ResponseEntity.ok(applicationService.rescreenCompanyApplications(employerId));
     }
 
@@ -165,8 +153,7 @@ public class ApplicationController {
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse> deleteApplication(
             @PathVariable Long id,
-            @RequestHeader("X-User-Id") Long candidateId)
-            throws ResourceNotFoundException, ApplicationException {
+            @RequestHeader("X-User-Id") Long candidateId) {
         applicationService.deleteApplication(id, candidateId);
         return ResponseEntity.ok(new ApiResponse("Application deleted successfully", true));
     }

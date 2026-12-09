@@ -1,7 +1,6 @@
 package com.noir.job.service.impl;
 
 import com.noir.job.common.domain.UserStatus;
-import com.noir.job.common.exception.UserException;
 import com.noir.job.entity.Otp;
 import com.noir.job.entity.User;
 import com.noir.job.exception.InvalidOtpException;
@@ -43,7 +42,7 @@ public class OtpServiceImpl implements OtpService {
 
     @Override
     @Transactional
-    public Otp generateAndSaveOtpWithCooldown(User user, long cooldownSeconds) throws UserException {
+    public Otp generateAndSaveOtpWithCooldown(User user, long cooldownSeconds) {
         Otp latest = otpRepository.findTopByUserOrderByCreatedAtDesc(user).orElse(null);
         if (latest != null && !latest.isVerified() && latest.getCreatedAt() != null) {
             long elapsed = Duration.between(latest.getCreatedAt(), LocalDateTime.now()).getSeconds();
@@ -67,7 +66,7 @@ public class OtpServiceImpl implements OtpService {
 
     @Override
     @Transactional
-    public void verifyOtp(String email, String code) throws UserException {
+    public void verifyOtp(String email, String code) {
         String normalizedEmail = email == null ? "" : email.trim().toLowerCase();
         String normalizedCode = code == null ? "" : code.trim();
 

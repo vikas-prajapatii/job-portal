@@ -28,8 +28,7 @@ public class JobCategoryServiceImpl implements JobCategoryService {
 
     @Override
     @Transactional
-    public JobCategoryResponse createCategory(JobCategoryRequest req)
-            throws JobException, ResourceNotFoundException {
+    public JobCategoryResponse createCategory(JobCategoryRequest req) {
         if (categoryRepository.existsByName(req.getName())) {
             throw new JobException("Category with name '" + req.getName() + "' already exists");
         }
@@ -100,14 +99,14 @@ public class JobCategoryServiceImpl implements JobCategoryService {
 
     @Override
     @Transactional(readOnly = true)
-    public JobCategoryResponse getCategoryById(Long id) throws ResourceNotFoundException {
+    public JobCategoryResponse getCategoryById(Long id) {
         return JobMapper.toCategoryResponse(
                 getCategoryEntityById(id), true);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public JobCategoryResponse getCategoryBySlug(String slug) throws ResourceNotFoundException {
+    public JobCategoryResponse getCategoryBySlug(String slug) {
         JobCategory category = categoryRepository.findBySlug(slug)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Category not found with slug: " + slug));
@@ -117,8 +116,7 @@ public class JobCategoryServiceImpl implements JobCategoryService {
 
     @Override
     @Transactional
-    public JobCategoryResponse updateCategory(Long id, JobCategoryRequest req)
-            throws ResourceNotFoundException, JobException {
+    public JobCategoryResponse updateCategory(Long id, JobCategoryRequest req) {
         JobCategory category = getCategoryEntityById(id);
 
         if (!category.getName().equals(req.getName())
@@ -146,7 +144,7 @@ public class JobCategoryServiceImpl implements JobCategoryService {
 
     @Override
     @Transactional
-    public void deleteCategory(Long id) throws ResourceNotFoundException {
+    public void deleteCategory(Long id) {
         JobCategory category = getCategoryEntityById(id);
         category.setActive(false);
         categoryRepository.save(category);
@@ -155,7 +153,7 @@ public class JobCategoryServiceImpl implements JobCategoryService {
 
     @Override
     @Transactional(readOnly = true)
-    public JobCategory getCategoryEntityById(Long id) throws ResourceNotFoundException {
+    public JobCategory getCategoryEntityById(Long id) {
         return categoryRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Job category not found with id: " + id));

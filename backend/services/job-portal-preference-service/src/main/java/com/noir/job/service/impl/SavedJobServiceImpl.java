@@ -22,7 +22,7 @@ public class SavedJobServiceImpl implements SavedJobService {
 
     @Override
     @Transactional
-    public SavedJobResponse saveJob(Long candidateId, SaveJobRequest req) throws ApplicationException {
+    public SavedJobResponse saveJob(Long candidateId, SaveJobRequest req) {
         if (savedJobRepository.existsByCandidateIdAndJobId(candidateId, req.getJobId())) {
             throw new ApplicationException("Job is already saved");
         }
@@ -39,7 +39,7 @@ public class SavedJobServiceImpl implements SavedJobService {
 
     @Override
     @Transactional
-    public void unsaveJob(Long candidateId, Long savedJobId) throws ResourceNotFoundException {
+    public void unsaveJob(Long candidateId, Long savedJobId) {
         SavedJob savedJob = savedJobRepository.findById(savedJobId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Saved job not found with id: " + savedJobId));

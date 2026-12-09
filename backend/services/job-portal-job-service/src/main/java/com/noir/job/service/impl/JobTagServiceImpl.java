@@ -31,7 +31,7 @@ public class JobTagServiceImpl implements JobTagService {
 
     @Override
     @Transactional
-    public JobTagResponse createTag(JobTagRequest req) throws JobException {
+    public JobTagResponse createTag(JobTagRequest req) {
         if (tagRepository.existsByName(req.getName())) {
             throw new JobException("Tag '" + req.getName() + "' already exists");
         }
@@ -93,7 +93,7 @@ public class JobTagServiceImpl implements JobTagService {
 
     @Override
     @Transactional(readOnly = true)
-    public JobTagResponse getTagById(Long id) throws ResourceNotFoundException {
+    public JobTagResponse getTagById(Long id) {
         return JobMapper.toTagResponse(getTagEntityById(id));
     }
 
@@ -101,8 +101,7 @@ public class JobTagServiceImpl implements JobTagService {
 
     @Override
     @Transactional
-    public JobTagResponse updateTag(Long id, JobTagRequest req)
-            throws ResourceNotFoundException, JobException {
+    public JobTagResponse updateTag(Long id, JobTagRequest req) {
         JobTag tag = getTagEntityById(id);
 
         if (!tag.getName().equals(req.getName()) && tagRepository.existsByName(req.getName())) {
@@ -117,7 +116,7 @@ public class JobTagServiceImpl implements JobTagService {
 
     @Override
     @Transactional
-    public void deleteTag(Long id) throws ResourceNotFoundException {
+    public void deleteTag(Long id) {
         tagRepository.delete(getTagEntityById(id));
     }
 
@@ -125,7 +124,7 @@ public class JobTagServiceImpl implements JobTagService {
 
     @Override
     @Transactional(readOnly = true)
-    public Set<JobTag> getTagEntitiesByIds(Set<Long> ids) throws ResourceNotFoundException {
+    public Set<JobTag> getTagEntitiesByIds(Set<Long> ids) {
         Set<JobTag> tags = new HashSet<>(tagRepository.findAllById(ids));
         if (tags.size() != ids.size()) {
             throw new ResourceNotFoundException("One or more tag IDs are invalid");
@@ -135,7 +134,7 @@ public class JobTagServiceImpl implements JobTagService {
 
     // ── Private utilities ─────────────────────────────────────────────────────
 
-    private JobTag getTagEntityById(Long id) throws ResourceNotFoundException {
+    private JobTag getTagEntityById(Long id) {
         return tagRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Job tag not found with id: " + id));

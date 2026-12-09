@@ -25,7 +25,7 @@ public class WorkExperienceServiceImpl implements WorkExperienceService {
     @Override
     @Transactional
     public WorkExperienceResponse addWorkExperience(Long resumeId, Long candidateId,
-            AddWorkExperienceRequest req) throws ResourceNotFoundException {
+            AddWorkExperienceRequest req) {
         Resume resume = resumeService.getResumeEntity(resumeId);
         assertOwner(resume, candidateId, resumeId);
 
@@ -49,7 +49,7 @@ public class WorkExperienceServiceImpl implements WorkExperienceService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<WorkExperienceResponse> getWorkExperiences(Long resumeId) throws ResourceNotFoundException {
+    public List<WorkExperienceResponse> getWorkExperiences(Long resumeId) {
         resumeService.getResumeEntity(resumeId); // verify resume exists
         return workExperienceRepository.findByResume_IdOrderByDisplayOrderAsc(resumeId)
                 .stream().map(ResumeMapper::toWorkExperienceResponse).toList();
@@ -59,7 +59,7 @@ public class WorkExperienceServiceImpl implements WorkExperienceService {
     @Transactional
     public WorkExperienceResponse updateWorkExperience(
             Long experienceId, Long resumeId,
-            Long candidateId, AddWorkExperienceRequest req) throws ResourceNotFoundException {
+            Long candidateId, AddWorkExperienceRequest req) {
         WorkExperience exp = getExperienceEntity(experienceId, resumeId);
         assertOwner(exp.getResume(), candidateId, resumeId);
 
@@ -80,15 +80,13 @@ public class WorkExperienceServiceImpl implements WorkExperienceService {
 
     @Override
     @Transactional
-    public void deleteWorkExperience(Long experienceId, Long resumeId, Long candidateId)
-            throws ResourceNotFoundException {
+    public void deleteWorkExperience(Long experienceId, Long resumeId, Long candidateId) {
         WorkExperience exp = getExperienceEntity(experienceId, resumeId);
         assertOwner(exp.getResume(), candidateId, resumeId);
         workExperienceRepository.delete(exp);
     }
 
-    private WorkExperience getExperienceEntity(Long experienceId, Long resumeId)
-            throws ResourceNotFoundException {
+    private WorkExperience getExperienceEntity(Long experienceId, Long resumeId) {
         WorkExperience exp = workExperienceRepository.findById(experienceId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Work experience not found with id: " + experienceId));
@@ -98,8 +96,7 @@ public class WorkExperienceServiceImpl implements WorkExperienceService {
         return exp;
     }
 
-    private void assertOwner(Resume resume, Long candidateId, Long resumeId)
-            throws ResourceNotFoundException {
+    private void assertOwner(Resume resume, Long candidateId, Long resumeId) {
         if (!resume.getCandidateId().equals(candidateId)) {
             throw new ResourceNotFoundException("Resume not found with id: " + resumeId);
         }

@@ -1,8 +1,6 @@
 package com.noir.job.service;
 
 import com.noir.job.common.dto.response.JobCategoryResponse;
-import com.noir.job.common.exception.JobException;
-import com.noir.job.common.exception.ResourceNotFoundException;
 import com.noir.job.dto.request.BulkJobCategoryRequest;
 import com.noir.job.dto.request.JobCategoryRequest;
 import com.noir.job.dto.response.BulkJobCategoryResponse;
@@ -12,8 +10,7 @@ import java.util.List;
 
 public interface JobCategoryService {
 
-    JobCategoryResponse createCategory(JobCategoryRequest req)
-            throws JobException, ResourceNotFoundException;
+    JobCategoryResponse createCategory(JobCategoryRequest req);
 
     BulkJobCategoryResponse createCategoriesBulk(BulkJobCategoryRequest req);
 
@@ -21,15 +18,14 @@ public interface JobCategoryService {
 
     List<JobCategoryResponse> getRootCategories();
 
-    JobCategoryResponse getCategoryById(Long id) throws ResourceNotFoundException;
+    JobCategoryResponse getCategoryById(Long id);
 
-    JobCategoryResponse getCategoryBySlug(String slug) throws ResourceNotFoundException;
+    JobCategoryResponse getCategoryBySlug(String slug);
 
-    JobCategoryResponse updateCategory(Long id, JobCategoryRequest req)
-            throws ResourceNotFoundException, JobException;
+    JobCategoryResponse updateCategory(Long id, JobCategoryRequest req);
 
-    void deleteCategory(Long id) throws ResourceNotFoundException;
+    void deleteCategory(Long id);
 
     /** Used internally. */
-    JobCategory getCategoryEntityById(Long id) throws ResourceNotFoundException;
+    JobCategory getCategoryEntityById(Long id);
 }

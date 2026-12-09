@@ -25,7 +25,7 @@ public class CertificationServiceImpl implements CertificationService {
     @Override
     @Transactional
     public CertificationResponse addCertification(Long resumeId, Long candidateId,
-            AddCertificationRequest req) throws ResourceNotFoundException {
+            AddCertificationRequest req) {
         Resume resume = resumeService.getResumeEntity(resumeId);
         assertOwner(resume, candidateId, resumeId);
 
@@ -45,7 +45,7 @@ public class CertificationServiceImpl implements CertificationService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<CertificationResponse> getCertifications(Long resumeId) throws ResourceNotFoundException {
+    public List<CertificationResponse> getCertifications(Long resumeId) {
         resumeService.getResumeEntity(resumeId);
         return certificationRepository.findByResume_IdOrderByDisplayOrderAsc(resumeId)
                 .stream().map(ResumeMapper::toCertificationResponse).toList();
@@ -54,7 +54,7 @@ public class CertificationServiceImpl implements CertificationService {
     @Override
     @Transactional
     public CertificationResponse updateCertification(Long certificationId, Long resumeId,
-            Long candidateId, AddCertificationRequest req) throws ResourceNotFoundException {
+            Long candidateId, AddCertificationRequest req) {
         Certification cert = getCertificationEntity(certificationId, resumeId);
         assertOwner(cert.getResume(), candidateId, resumeId);
 
@@ -71,15 +71,13 @@ public class CertificationServiceImpl implements CertificationService {
 
     @Override
     @Transactional
-    public void deleteCertification(Long certificationId, Long resumeId, Long candidateId)
-            throws ResourceNotFoundException {
+    public void deleteCertification(Long certificationId, Long resumeId, Long candidateId) {
         Certification cert = getCertificationEntity(certificationId, resumeId);
         assertOwner(cert.getResume(), candidateId, resumeId);
         certificationRepository.delete(cert);
     }
 
-    private Certification getCertificationEntity(Long certificationId, Long resumeId)
-            throws ResourceNotFoundException {
+    private Certification getCertificationEntity(Long certificationId, Long resumeId) {
         Certification cert = certificationRepository.findById(certificationId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Certification not found with id: " + certificationId));
@@ -89,8 +87,7 @@ public class CertificationServiceImpl implements CertificationService {
         return cert;
     }
 
-    private void assertOwner(Resume resume, Long candidateId, Long resumeId)
-            throws ResourceNotFoundException {
+    private void assertOwner(Resume resume, Long candidateId, Long resumeId) {
         if (!resume.getCandidateId().equals(candidateId)) {
             throw new ResourceNotFoundException("Resume not found with id: " + resumeId);
         }

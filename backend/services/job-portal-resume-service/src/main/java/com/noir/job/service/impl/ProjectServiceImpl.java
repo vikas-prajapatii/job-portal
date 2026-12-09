@@ -24,8 +24,7 @@ public class ProjectServiceImpl implements ProjectService {
 
     @Override
     @Transactional
-    public ProjectResponse addProject(Long resumeId, Long candidateId, AddProjectRequest req)
-            throws ResourceNotFoundException {
+    public ProjectResponse addProject(Long resumeId, Long candidateId, AddProjectRequest req) {
         Resume resume = resumeService.getResumeEntity(resumeId);
         assertOwner(resume, candidateId, resumeId);
 
@@ -47,7 +46,7 @@ public class ProjectServiceImpl implements ProjectService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<ProjectResponse> getProjects(Long resumeId) throws ResourceNotFoundException {
+    public List<ProjectResponse> getProjects(Long resumeId) {
         resumeService.getResumeEntity(resumeId);
         return projectRepository.findByResume_IdOrderByDisplayOrderAsc(resumeId)
                 .stream().map(ResumeMapper::toProjectResponse).toList();
@@ -56,7 +55,7 @@ public class ProjectServiceImpl implements ProjectService {
     @Override
     @Transactional
     public ProjectResponse updateProject(Long projectId, Long resumeId, Long candidateId,
-            AddProjectRequest req) throws ResourceNotFoundException {
+            AddProjectRequest req) {
         Project project = getProjectEntity(projectId, resumeId);
         assertOwner(project.getResume(), candidateId, resumeId);
 
@@ -75,14 +74,13 @@ public class ProjectServiceImpl implements ProjectService {
 
     @Override
     @Transactional
-    public void deleteProject(Long projectId, Long resumeId, Long candidateId)
-            throws ResourceNotFoundException {
+    public void deleteProject(Long projectId, Long resumeId, Long candidateId) {
         Project project = getProjectEntity(projectId, resumeId);
         assertOwner(project.getResume(), candidateId, resumeId);
         projectRepository.delete(project);
     }
 
-    private Project getProjectEntity(Long projectId, Long resumeId) throws ResourceNotFoundException {
+    private Project getProjectEntity(Long projectId, Long resumeId) {
         Project project = projectRepository.findById(projectId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Project not found with id: " + projectId));
@@ -92,8 +90,7 @@ public class ProjectServiceImpl implements ProjectService {
         return project;
     }
 
-    private void assertOwner(Resume resume, Long candidateId, Long resumeId)
-            throws ResourceNotFoundException {
+    private void assertOwner(Resume resume, Long candidateId, Long resumeId) {
         if (!resume.getCandidateId().equals(candidateId)) {
             throw new ResourceNotFoundException("Resume not found with id: " + resumeId);
         }

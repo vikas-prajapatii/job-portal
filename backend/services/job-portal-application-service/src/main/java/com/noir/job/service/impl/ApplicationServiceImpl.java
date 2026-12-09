@@ -63,8 +63,7 @@ public class ApplicationServiceImpl implements ApplicationService {
     @Override
     @Transactional
     public ApplicationResponse createApplication(Long candidateId,
-                                                 CreateApplicationRequest req)
-            throws ApplicationException {
+                                                 CreateApplicationRequest req) {
         if (applicationRepository.existsByCandidateIdAndJobId(candidateId, req.getJobId())) {
             throw new ApplicationException("You have already applied for this job");
         }
@@ -102,7 +101,7 @@ public class ApplicationServiceImpl implements ApplicationService {
 
     @Override
     @Transactional(readOnly = true)
-    public ApplicationResponse getApplicationById(Long id) throws ResourceNotFoundException {
+    public ApplicationResponse getApplicationById(Long id) {
         Application application = getApplicationEntity(id);
         return buildFullResponse(application);
     }
@@ -128,7 +127,7 @@ public class ApplicationServiceImpl implements ApplicationService {
     public List<ApplicationResponse> getApplicationsForCompany(
             Long userId,
             CompanyApplicationFilterRequest filter
-    ) throws ResourceNotFoundException {
+    ) {
         Long companyId = companyClient.getMyCompany(userId).getId();
 
         LocalDateTime from = filter.getAppliedFrom() != null
@@ -160,8 +159,7 @@ public class ApplicationServiceImpl implements ApplicationService {
     @Override
     @Transactional
     public ApplicationResponse updateStatus(Long applicationId, Long employerId,
-                                             UpdateApplicationStatusRequest req)
-            throws ResourceNotFoundException, ApplicationException {
+                                             UpdateApplicationStatusRequest req) {
         Application application = getApplicationEntity(applicationId);
         assertEmployer(application, employerId);
 
@@ -194,8 +192,7 @@ public class ApplicationServiceImpl implements ApplicationService {
     @Override
     @Transactional
     public ApplicationResponse withdraw(Long applicationId, Long candidateId,
-                                         WithdrawApplicationRequest req)
-            throws ResourceNotFoundException, ApplicationException {
+                                         WithdrawApplicationRequest req) {
         Application application = getApplicationEntity(applicationId);
         assertCandidate(application, candidateId);
 
@@ -227,8 +224,7 @@ public class ApplicationServiceImpl implements ApplicationService {
 
     @Override
     @Transactional
-    public ApplicationResponse markAsRead(Long applicationId, Long employerId)
-            throws ResourceNotFoundException, ApplicationException {
+    public ApplicationResponse markAsRead(Long applicationId, Long employerId) {
         Application application = getApplicationEntity(applicationId);
         assertEmployer(application, employerId);
         application.setIsRead(true);
@@ -237,8 +233,7 @@ public class ApplicationServiceImpl implements ApplicationService {
 
     @Override
     @Transactional
-    public ApplicationResponse toggleStar(Long applicationId, Long employerId)
-            throws ResourceNotFoundException, ApplicationException {
+    public ApplicationResponse toggleStar(Long applicationId, Long employerId) {
         Application application = getApplicationEntity(applicationId);
         assertEmployer(application, employerId);
         application.setIsStarred(!application.getIsStarred());
@@ -249,8 +244,7 @@ public class ApplicationServiceImpl implements ApplicationService {
 
     @Override
     @Transactional
-    public void deleteApplication(Long applicationId, Long candidateId)
-            throws ResourceNotFoundException, ApplicationException {
+    public void deleteApplication(Long applicationId, Long candidateId) {
         Application application = getApplicationEntity(applicationId);
         assertCandidate(application, candidateId);
         applicationRepository.delete(application);
@@ -260,7 +254,7 @@ public class ApplicationServiceImpl implements ApplicationService {
 
     @Override
     @Transactional(readOnly = true)
-    public Application getApplicationEntity(Long id) throws ResourceNotFoundException {
+    public Application getApplicationEntity(Long id) {
         return applicationRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Application not found with id: " + id));
@@ -279,8 +273,7 @@ public class ApplicationServiceImpl implements ApplicationService {
 
     @Override
     @Transactional
-    public ApplicationResponse rescreenApplication(Long applicationId, Long employerId)
-            throws ResourceNotFoundException, ApplicationException {
+    public ApplicationResponse rescreenApplication(Long applicationId, Long employerId) {
         Application application = getApplicationEntity(applicationId);
         assertEmployer(application, employerId);
         screeningService.screenNow(application);
@@ -289,8 +282,7 @@ public class ApplicationServiceImpl implements ApplicationService {
 
     @Override
     @Transactional
-    public ApplicationResponse rescreenApplicationWithFile(Long applicationId, Long employerId, MultipartFile file)
-            throws ResourceNotFoundException, ApplicationException {
+    public ApplicationResponse rescreenApplicationWithFile(Long applicationId, Long employerId, MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new ApplicationException("Please upload a resume file to screen");
         }
@@ -308,8 +300,7 @@ public class ApplicationServiceImpl implements ApplicationService {
 
     @Override
     @Transactional(readOnly = true)
-    public ResumeResponse getCandidateResume(Long applicationId, Long employerId)
-            throws ResourceNotFoundException, ApplicationException {
+    public ResumeResponse getCandidateResume(Long applicationId, Long employerId) {
         Application application = getApplicationEntity(applicationId);
         assertEmployer(application, employerId);
         return resumeClient.getResumeById(application.getResumeId(), application.getCandidateId());
@@ -317,8 +308,7 @@ public class ApplicationServiceImpl implements ApplicationService {
 
     @Override
     @Transactional(readOnly = true)
-    public ResponseEntity<byte[]> getCandidateResumeFile(Long applicationId, Long employerId, boolean download)
-            throws ResourceNotFoundException, ApplicationException {
+    public ResponseEntity<byte[]> getCandidateResumeFile(Long applicationId, Long employerId, boolean download) {
         Application application = getApplicationEntity(applicationId);
         assertEmployer(application, employerId);
         ResumeResponse resume = resumeClient.getResumeById(application.getResumeId(), application.getCandidateId());
@@ -348,8 +338,7 @@ public class ApplicationServiceImpl implements ApplicationService {
     }
 
     @Override
-    public List<ApplicationResponse> rescreenCompanyApplications(Long employerId)
-            throws ResourceNotFoundException {
+    public List<ApplicationResponse> rescreenCompanyApplications(Long employerId) {
         Long companyId = companyClient.getMyCompany(employerId).getId();
         List<Application> apps = applicationRepository.findAll(
                 ApplicationSpecification.forCompanyWithFilters(
@@ -372,13 +361,13 @@ public class ApplicationServiceImpl implements ApplicationService {
 
     // ── Private utilities ─────────────────────────────────────────────────────
 
-    private void assertEmployer(Application application, Long employerId) throws ApplicationException {
+    private void assertEmployer(Application application, Long employerId) {
         if (!application.getEmployerId().equals(employerId)) {
             throw new ApplicationException("You are not the employer for this application");
         }
     }
 
-    private void assertCandidate(Application application, Long candidateId) throws ApplicationException {
+    private void assertCandidate(Application application, Long candidateId) {
         if (!application.getCandidateId().equals(candidateId)) {
             throw new ApplicationException("You are not the owner of this application");
         }

@@ -120,7 +120,7 @@ public class ResumeServiceImpl implements ResumeService {
 
     @Override
     @Transactional(readOnly = true)
-    public UploadedResumeFile getResumeFile(Long resumeId, Long requesterId) throws ResourceNotFoundException {
+    public UploadedResumeFile getResumeFile(Long resumeId, Long requesterId) {
         Resume resume = getResumeEntity(resumeId);
         if (!Boolean.TRUE.equals(resume.getActive())) {
             throw new ResourceNotFoundException("Resume not found with id: " + resumeId);
@@ -172,7 +172,7 @@ public class ResumeServiceImpl implements ResumeService {
 
     @Override
     @Transactional(readOnly = true)
-    public ResumeResponse getResumeById(Long resumeId, Long candidateId) throws ResourceNotFoundException {
+    public ResumeResponse getResumeById(Long resumeId, Long candidateId) {
         Resume resume = getResumeEntity(resumeId);
         assertOwner(resume, candidateId);
         return buildFullResponse(resume);
@@ -190,7 +190,7 @@ public class ResumeServiceImpl implements ResumeService {
     @Override
     @Transactional
     public ResumeResponse updatePersonalInfo(Long resumeId, Long candidateId,
-            UpdatePersonalInfoRequest req) throws ResourceNotFoundException {
+            UpdatePersonalInfoRequest req) {
         Resume resume = getResumeEntity(resumeId);
         assertOwner(resume, candidateId);
 
@@ -218,8 +218,7 @@ public class ResumeServiceImpl implements ResumeService {
 
     @Override
     @Transactional
-    public ResumeResponse updateSummary(Long resumeId, Long candidateId, String summary)
-            throws ResourceNotFoundException {
+    public ResumeResponse updateSummary(Long resumeId, Long candidateId, String summary) {
         Resume resume = getResumeEntity(resumeId);
         assertOwner(resume, candidateId);
         resume.setSummary(summary);
@@ -229,8 +228,7 @@ public class ResumeServiceImpl implements ResumeService {
 
     @Override
     @Transactional
-    public ResumeResponse updateResume(Long resumeId, Long candidateId, UpdateResumeRequest req)
-            throws ResourceNotFoundException {
+    public ResumeResponse updateResume(Long resumeId, Long candidateId, UpdateResumeRequest req) {
         Resume resume = getResumeEntity(resumeId);
         assertOwner(resume, candidateId);
         if (req.getTitle() != null)      resume.setTitle(req.getTitle());
@@ -242,8 +240,7 @@ public class ResumeServiceImpl implements ResumeService {
 
     @Override
     @Transactional
-    public ResumeResponse setDefaultResume(Long resumeId, Long candidateId)
-            throws ResourceNotFoundException {
+    public ResumeResponse setDefaultResume(Long resumeId, Long candidateId) {
         Resume resume = getResumeEntity(resumeId);
         assertOwner(resume, candidateId);
 
@@ -263,7 +260,7 @@ public class ResumeServiceImpl implements ResumeService {
 
     @Override
     @Transactional
-    public void deleteResume(Long resumeId, Long candidateId) throws ResourceNotFoundException {
+    public void deleteResume(Long resumeId, Long candidateId) {
         Resume resume = getResumeEntity(resumeId);
         assertOwner(resume, candidateId);
         resume.setActive(false);
@@ -272,12 +269,12 @@ public class ResumeServiceImpl implements ResumeService {
 
     @Override
     @Transactional(readOnly = true)
-    public Resume getResumeEntity(Long resumeId) throws ResourceNotFoundException {
+    public Resume getResumeEntity(Long resumeId) {
         return resumeRepository.findById(resumeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Resume not found with id: " + resumeId));
     }
 
-    private void assertOwner(Resume resume, Long candidateId) throws ResourceNotFoundException {
+    private void assertOwner(Resume resume, Long candidateId) {
         if (!resume.getCandidateId().equals(candidateId)) {
             throw new ResourceNotFoundException("Resume not found with id: " + resume.getId());
         }

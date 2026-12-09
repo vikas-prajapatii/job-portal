@@ -35,7 +35,7 @@ public class CompanyServiceImpl implements CompanyService {
 
     @Override
     @Transactional
-    public CompanyResponse createCompany(Long ownerId, CompanyRequest req) throws CompanyException {
+    public CompanyResponse createCompany(Long ownerId, CompanyRequest req) {
         if (companyRepository.existsByOwnerId(ownerId)) {
             throw new CompanyException("You already have a company registered. " +
                     "Only one company per account is allowed.");
@@ -77,13 +77,13 @@ public class CompanyServiceImpl implements CompanyService {
 
     @Override
     @Transactional(readOnly = true)
-    public CompanyResponse getCompanyById(Long id) throws ResourceNotFoundException {
+    public CompanyResponse getCompanyById(Long id) {
         Company company = getCompanyEntityById(id);
         return CompanyMapper.toResponse(company);
     }
 
     @Override
-    public CompanySummaryResponse getCompanySummaryById(Long id) throws ResourceNotFoundException {
+    public CompanySummaryResponse getCompanySummaryById(Long id) {
         Company company = getCompanyEntityById(id);
         return CompanyMapper.toSummaryResponse(company);
     }
@@ -91,7 +91,7 @@ public class CompanyServiceImpl implements CompanyService {
 
     @Override
     @Transactional(readOnly = true)
-    public CompanyResponse getMyCompany(Long ownerId) throws ResourceNotFoundException {
+    public CompanyResponse getMyCompany(Long ownerId) {
         System.out.println("Searching company for owner = " + ownerId);
 
         Company company = companyRepository.findByOwnerId(ownerId)
@@ -112,8 +112,7 @@ public class CompanyServiceImpl implements CompanyService {
 
     @Override
     @Transactional
-    public CompanyResponse updateCompany(Long companyId, Long ownerId, CompanyRequest req)
-            throws ResourceNotFoundException, CompanyException {
+    public CompanyResponse updateCompany(Long companyId, Long ownerId, CompanyRequest req) {
         Company company = getCompanyEntityById(companyId);
         assertOwner(company, ownerId);
 
@@ -149,7 +148,7 @@ public class CompanyServiceImpl implements CompanyService {
 
     @Override
     @Transactional
-    public CompanyResponse verifyCompany(Long companyId) throws ResourceNotFoundException {
+    public CompanyResponse verifyCompany(Long companyId) {
         Company company = getCompanyEntityById(companyId);
         company.setVerified(true);
         company.setVerifiedAt(LocalDateTime.now());
@@ -160,7 +159,7 @@ public class CompanyServiceImpl implements CompanyService {
 
     @Override
     @Transactional
-    public CompanyResponse deactivateCompany(Long companyId) throws ResourceNotFoundException {
+    public CompanyResponse deactivateCompany(Long companyId) {
         Company company = getCompanyEntityById(companyId);
         company.setActive(false);
         company.setStatus(CompanyStatus.SUSPENDED);
@@ -172,8 +171,7 @@ public class CompanyServiceImpl implements CompanyService {
 
     @Override
     @Transactional
-    public void deleteCompany(Long companyId, Long ownerId)
-            throws ResourceNotFoundException, CompanyException {
+    public void deleteCompany(Long companyId, Long ownerId) {
         Company company = getCompanyEntityById(companyId);
         assertOwner(company, ownerId);
         companyRepository.delete(company);
@@ -183,14 +181,14 @@ public class CompanyServiceImpl implements CompanyService {
 
     @Override
     @Transactional(readOnly = true)
-    public Company getCompanyEntityById(Long id) throws ResourceNotFoundException {
+    public Company getCompanyEntityById(Long id) {
         return companyRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Company not found with id: " + id));
     }
 
     // ── Private utilities ─────────────────────────────────────────────────────
 
-    private void assertOwner(Company company, Long ownerId) throws CompanyException {
+    private void assertOwner(Company company, Long ownerId) {
         if (!company.getOwnerId().equals(ownerId)) {
             throw new CompanyException("You are not the owner of this company");
         }

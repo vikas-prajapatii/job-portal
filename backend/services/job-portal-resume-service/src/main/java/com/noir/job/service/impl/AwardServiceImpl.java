@@ -24,8 +24,7 @@ public class AwardServiceImpl implements AwardService {
 
     @Override
     @Transactional
-    public AwardResponse addAward(Long resumeId, Long candidateId, AddAwardRequest req)
-            throws ResourceNotFoundException {
+    public AwardResponse addAward(Long resumeId, Long candidateId, AddAwardRequest req) {
         Resume resume = resumeService.getResumeEntity(resumeId);
         assertOwner(resume, candidateId, resumeId);
 
@@ -43,7 +42,7 @@ public class AwardServiceImpl implements AwardService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<AwardResponse> getAwards(Long resumeId) throws ResourceNotFoundException {
+    public List<AwardResponse> getAwards(Long resumeId) {
         resumeService.getResumeEntity(resumeId);
         return awardRepository.findByResume_IdOrderByDisplayOrderAsc(resumeId)
                 .stream().map(ResumeMapper::toAwardResponse).toList();
@@ -52,7 +51,7 @@ public class AwardServiceImpl implements AwardService {
     @Override
     @Transactional
     public AwardResponse updateAward(Long awardId, Long resumeId, Long candidateId,
-            AddAwardRequest req) throws ResourceNotFoundException {
+            AddAwardRequest req) {
         Award award = getAwardEntity(awardId, resumeId);
         assertOwner(award.getResume(), candidateId, resumeId);
 
@@ -67,14 +66,13 @@ public class AwardServiceImpl implements AwardService {
 
     @Override
     @Transactional
-    public void deleteAward(Long awardId, Long resumeId, Long candidateId)
-            throws ResourceNotFoundException {
+    public void deleteAward(Long awardId, Long resumeId, Long candidateId) {
         Award award = getAwardEntity(awardId, resumeId);
         assertOwner(award.getResume(), candidateId, resumeId);
         awardRepository.delete(award);
     }
 
-    private Award getAwardEntity(Long awardId, Long resumeId) throws ResourceNotFoundException {
+    private Award getAwardEntity(Long awardId, Long resumeId) {
         Award award = awardRepository.findById(awardId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Award not found with id: " + awardId));
@@ -84,8 +82,7 @@ public class AwardServiceImpl implements AwardService {
         return award;
     }
 
-    private void assertOwner(Resume resume, Long candidateId, Long resumeId)
-            throws ResourceNotFoundException {
+    private void assertOwner(Resume resume, Long candidateId, Long resumeId) {
         if (!resume.getCandidateId().equals(candidateId)) {
             throw new ResourceNotFoundException("Resume not found with id: " + resumeId);
         }

@@ -31,7 +31,7 @@ public class JobSkillServiceImpl implements JobSkillService {
 
     @Override
     @Transactional
-    public JobSkillResponse createSkill(JobSkillRequest req) throws JobException {
+    public JobSkillResponse createSkill(JobSkillRequest req) {
         if (skillRepository.existsByName(req.getName())) {
             throw new JobException("Skill '" + req.getName() + "' already exists");
         }
@@ -101,14 +101,13 @@ public class JobSkillServiceImpl implements JobSkillService {
 
     @Override
     @Transactional(readOnly = true)
-    public JobSkillResponse getSkillById(Long id) throws ResourceNotFoundException {
+    public JobSkillResponse getSkillById(Long id) {
         return JobMapper.toSkillResponse(getSkillEntityById(id));
     }
 
     @Override
     @Transactional
-    public JobSkillResponse updateSkill(Long id, JobSkillRequest req)
-            throws ResourceNotFoundException, JobException {
+    public JobSkillResponse updateSkill(Long id, JobSkillRequest req) {
         JobSkill skill = getSkillEntityById(id);
 
         if (!skill.getName().equals(req.getName())
@@ -124,7 +123,7 @@ public class JobSkillServiceImpl implements JobSkillService {
 
     @Override
     @Transactional
-    public void deleteSkill(Long id) throws ResourceNotFoundException {
+    public void deleteSkill(Long id) {
         JobSkill skill = getSkillEntityById(id);
         skill.setActive(false);
         skillRepository.save(skill);
@@ -133,7 +132,7 @@ public class JobSkillServiceImpl implements JobSkillService {
 
     @Override
     @Transactional(readOnly = true)
-    public Set<JobSkill> getSkillEntitiesByIds(Set<Long> ids) throws ResourceNotFoundException {
+    public Set<JobSkill> getSkillEntitiesByIds(Set<Long> ids) {
         Set<JobSkill> skills = new HashSet<>(skillRepository.findAllById(ids));
         if (skills.size() != ids.size()) {
             throw new ResourceNotFoundException("One or more skill IDs are invalid");
@@ -142,7 +141,7 @@ public class JobSkillServiceImpl implements JobSkillService {
     }
 
 
-    private JobSkill getSkillEntityById(Long id) throws ResourceNotFoundException {
+    private JobSkill getSkillEntityById(Long id) {
         return skillRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Job skill not found with id: " + id));

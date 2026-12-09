@@ -2,7 +2,6 @@ package com.noir.job.controller;
 
 import com.noir.job.common.dto.response.ApiResponse;
 import com.noir.job.common.dto.response.JobAlertResponse;
-import com.noir.job.common.exception.ResourceNotFoundException;
 import com.noir.job.dto.request.CreateJobAlertRequest;
 import com.noir.job.dto.request.UpdateJobAlertRequest;
 import com.noir.job.service.JobAlertService;
@@ -37,7 +36,7 @@ public class JobAlertController {
     @GetMapping("/{alertId}")
     public ResponseEntity<JobAlertResponse> getAlertById(
             @PathVariable Long alertId,
-            @RequestHeader("X-User-Id") Long candidateId) throws ResourceNotFoundException {
+            @RequestHeader("X-User-Id") Long candidateId) {
         return ResponseEntity.ok(alertService.getAlertById(alertId, candidateId));
     }
 
@@ -45,21 +44,21 @@ public class JobAlertController {
     public ResponseEntity<JobAlertResponse> updateAlert(
             @PathVariable Long alertId,
             @RequestHeader("X-User-Id") Long candidateId,
-            @RequestBody UpdateJobAlertRequest req) throws ResourceNotFoundException {
+            @RequestBody UpdateJobAlertRequest req) {
         return ResponseEntity.ok(alertService.updateAlert(alertId, candidateId, req));
     }
 
     @PatchMapping("/{alertId}/toggle")
     public ResponseEntity<JobAlertResponse> toggleAlert(
             @PathVariable Long alertId,
-            @RequestHeader("X-User-Id") Long candidateId) throws ResourceNotFoundException {
+            @RequestHeader("X-User-Id") Long candidateId) {
         return ResponseEntity.ok(alertService.toggleAlert(alertId, candidateId));
     }
 
     @DeleteMapping("/{alertId}")
     public ResponseEntity<ApiResponse> deleteAlert(
             @PathVariable Long alertId,
-            @RequestHeader("X-User-Id") Long candidateId) throws ResourceNotFoundException {
+            @RequestHeader("X-User-Id") Long candidateId) {
         alertService.deleteAlert(alertId, candidateId);
         return ResponseEntity.ok(new ApiResponse("Job alert deleted successfully", true));
     }

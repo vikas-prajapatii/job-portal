@@ -6,8 +6,6 @@ import com.noir.job.common.domain.IndustryType;
 import com.noir.job.common.dto.response.ApiResponse;
 import com.noir.job.common.dto.response.CompanyResponse;
 import com.noir.job.common.dto.response.CompanySummaryResponse;
-import com.noir.job.common.exception.CompanyException;
-import com.noir.job.common.exception.ResourceNotFoundException;
 import com.noir.job.dto.request.CompanyRequest;
 import com.noir.job.service.CompanyService;
 import jakarta.validation.Valid;
@@ -30,7 +28,7 @@ public class CompanyController {
     @PostMapping
     public ResponseEntity<CompanyResponse> createCompany(
             @RequestHeader("X-User-Id") Long ownerId,
-            @RequestBody @Valid CompanyRequest req) throws CompanyException {
+            @RequestBody @Valid CompanyRequest req) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(companyService.createCompany(ownerId, req));
     }
@@ -39,20 +37,20 @@ public class CompanyController {
 
     @GetMapping("/{id}")
     public ResponseEntity<CompanyResponse> getCompanyById(
-            @PathVariable Long id) throws ResourceNotFoundException {
+            @PathVariable Long id) {
         return ResponseEntity.ok(companyService.getCompanyById(id));
     }
 
     @GetMapping("/summary/{id}")
     public ResponseEntity<CompanySummaryResponse> getCompanySummaryById(
-            @PathVariable Long id) throws ResourceNotFoundException {
+            @PathVariable Long id) {
         return ResponseEntity.ok(companyService.getCompanySummaryById(id));
     }
 
 
     @GetMapping("/my")
     public ResponseEntity<CompanyResponse> getMyCompany(
-            @RequestHeader("X-User-Id") Long ownerId) throws ResourceNotFoundException {
+            @RequestHeader("X-User-Id") Long ownerId) {
         System.out.println("OwnerId = " + ownerId);
 
         return ResponseEntity.ok(companyService.getMyCompany(ownerId));
@@ -72,8 +70,7 @@ public class CompanyController {
     public ResponseEntity<CompanyResponse> updateCompany(
             @PathVariable Long id,
             @RequestHeader("X-User-Id") Long ownerId,
-            @RequestBody @Valid CompanyRequest req)
-            throws ResourceNotFoundException, CompanyException {
+            @RequestBody @Valid CompanyRequest req) {
         return ResponseEntity.ok(companyService.updateCompany(id, ownerId, req));
     }
 
@@ -81,13 +78,13 @@ public class CompanyController {
 
     @PatchMapping("/{id}/verify")
     public ResponseEntity<CompanyResponse> verifyCompany(
-            @PathVariable Long id) throws ResourceNotFoundException {
+            @PathVariable Long id) {
         return ResponseEntity.ok(companyService.verifyCompany(id));
     }
 
     @PatchMapping("/{id}/deactivate")
     public ResponseEntity<CompanyResponse> deactivateCompany(
-            @PathVariable Long id) throws ResourceNotFoundException {
+            @PathVariable Long id) {
         return ResponseEntity.ok(companyService.deactivateCompany(id));
     }
 
@@ -96,8 +93,7 @@ public class CompanyController {
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse> deleteCompany(
             @PathVariable Long id,
-            @RequestHeader("X-User-Id") Long ownerId)
-            throws ResourceNotFoundException, CompanyException {
+            @RequestHeader("X-User-Id") Long ownerId) {
         companyService.deleteCompany(id, ownerId);
         return ResponseEntity.ok(new ApiResponse("Company deleted successfully", true));
     }

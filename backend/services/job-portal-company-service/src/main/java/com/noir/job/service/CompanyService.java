@@ -5,8 +5,6 @@ import com.noir.job.common.domain.CompanyType;
 import com.noir.job.common.domain.IndustryType;
 import com.noir.job.common.dto.response.CompanyResponse;
 import com.noir.job.common.dto.response.CompanySummaryResponse;
-import com.noir.job.common.exception.CompanyException;
-import com.noir.job.common.exception.ResourceNotFoundException;
 import com.noir.job.dto.request.CompanyRequest;
 import com.noir.job.entity.Company;
 
@@ -14,13 +12,13 @@ import java.util.List;
 
 public interface CompanyService {
 
-    CompanyResponse createCompany(Long ownerId, CompanyRequest req) throws CompanyException;
+    CompanyResponse createCompany(Long ownerId, CompanyRequest req);
 
-    CompanyResponse getCompanyById(Long id) throws ResourceNotFoundException;
+    CompanyResponse getCompanyById(Long id);
 
-    CompanySummaryResponse getCompanySummaryById(Long id) throws ResourceNotFoundException;
+    CompanySummaryResponse getCompanySummaryById(Long id);
 
-    CompanyResponse getMyCompany(Long ownerId) throws ResourceNotFoundException;
+    CompanyResponse getMyCompany(Long ownerId);
 
     List<CompanyResponse> getAllCompanies(
             CompanyType companyType,
@@ -28,16 +26,15 @@ public interface CompanyService {
             CompanyStatus status);
 
     CompanyResponse updateCompany(Long companyId,
-                                  Long ownerId, CompanyRequest req)
-            throws ResourceNotFoundException, CompanyException;
+                                  Long ownerId, CompanyRequest req);
 
-    CompanyResponse verifyCompany(Long companyId) throws ResourceNotFoundException;
+    CompanyResponse verifyCompany(Long companyId);
 
-    CompanyResponse deactivateCompany(Long companyId) throws ResourceNotFoundException;
+    CompanyResponse deactivateCompany(Long companyId);
 
-    void deleteCompany(Long companyId, Long ownerId) throws ResourceNotFoundException, CompanyException;
+    void deleteCompany(Long companyId, Long ownerId);
 
     /** Used internally by other services (e.g. location service). */
-    Company getCompanyEntityById(Long id) throws ResourceNotFoundException;
+    Company getCompanyEntityById(Long id);
     
 }

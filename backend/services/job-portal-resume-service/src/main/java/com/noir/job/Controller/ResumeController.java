@@ -2,7 +2,6 @@ package com.noir.job.controller;
 
 import com.noir.job.common.domain.ResumeVisibility;
 import com.noir.job.common.dto.response.ApiResponse;
-import com.noir.job.common.exception.ResourceNotFoundException;
 import com.noir.job.dto.request.CreateResumeRequest;
 import com.noir.job.dto.request.UpdatePersonalInfoRequest;
 import com.noir.job.dto.request.UpdateResumeRequest;
@@ -52,8 +51,7 @@ public class ResumeController {
     public ResponseEntity<byte[]> getResumeFile(
             @PathVariable Long resumeId,
             @RequestHeader("X-User-Id") Long requesterId,
-            @RequestParam(value = "download", defaultValue = "false") boolean download)
-            throws ResourceNotFoundException {
+            @RequestParam(value = "download", defaultValue = "false") boolean download) {
         UploadedResumeFile file = resumeService.getResumeFile(resumeId, requesterId);
         MediaType mediaType;
         try {
@@ -75,7 +73,7 @@ public class ResumeController {
     @GetMapping("/{resumeId}")
     public ResponseEntity<ResumeResponse> getResumeById(
             @PathVariable Long resumeId,
-            @RequestHeader("X-User-Id") Long candidateId) throws ResourceNotFoundException {
+            @RequestHeader("X-User-Id") Long candidateId) {
         return ResponseEntity.ok(resumeService.getResumeById(resumeId, candidateId));
     }
 
@@ -89,7 +87,7 @@ public class ResumeController {
     public ResponseEntity<ResumeResponse> updatePersonalInfo(
             @PathVariable Long resumeId,
             @RequestHeader("X-User-Id") Long candidateId,
-            @RequestBody @Valid UpdatePersonalInfoRequest req) throws ResourceNotFoundException {
+            @RequestBody @Valid UpdatePersonalInfoRequest req) {
         return ResponseEntity.ok(resumeService.updatePersonalInfo(resumeId, candidateId, req));
     }
 
@@ -97,7 +95,7 @@ public class ResumeController {
     public ResponseEntity<ResumeResponse> updateSummary(
             @PathVariable Long resumeId,
             @RequestHeader("X-User-Id") Long candidateId,
-            @RequestParam String summary) throws ResourceNotFoundException {
+            @RequestParam String summary) {
         return ResponseEntity.ok(resumeService.updateSummary(resumeId, candidateId, summary));
     }
 
@@ -105,21 +103,21 @@ public class ResumeController {
     public ResponseEntity<ResumeResponse> updateResume(
             @PathVariable Long resumeId,
             @RequestHeader("X-User-Id") Long candidateId,
-            @RequestBody @Valid UpdateResumeRequest req) throws ResourceNotFoundException {
+            @RequestBody @Valid UpdateResumeRequest req) {
         return ResponseEntity.ok(resumeService.updateResume(resumeId, candidateId, req));
     }
 
     @PatchMapping("/{resumeId}/set-default")
     public ResponseEntity<ResumeResponse> setDefaultResume(
             @PathVariable Long resumeId,
-            @RequestHeader("X-User-Id") Long candidateId) throws ResourceNotFoundException {
+            @RequestHeader("X-User-Id") Long candidateId) {
         return ResponseEntity.ok(resumeService.setDefaultResume(resumeId, candidateId));
     }
 
     @DeleteMapping("/{resumeId}")
     public ResponseEntity<ApiResponse> deleteResume(
             @PathVariable Long resumeId,
-            @RequestHeader("X-User-Id") Long candidateId) throws ResourceNotFoundException {
+            @RequestHeader("X-User-Id") Long candidateId) {
         resumeService.deleteResume(resumeId, candidateId);
         return ResponseEntity.ok(new ApiResponse("Resume deleted successfully", true));
     }

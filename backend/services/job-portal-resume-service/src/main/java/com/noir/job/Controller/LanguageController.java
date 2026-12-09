@@ -2,7 +2,6 @@ package com.noir.job.controller;
 
 import com.noir.job.common.dto.response.ApiResponse;
 import com.noir.job.common.dto.response.LanguageResponse;
-import com.noir.job.common.exception.ResourceNotFoundException;
 import com.noir.job.dto.request.AddLanguageRequest;
 import com.noir.job.service.LanguageService;
 import jakarta.validation.Valid;
@@ -24,14 +23,14 @@ public class LanguageController {
     public ResponseEntity<LanguageResponse> addLanguage(
             @PathVariable Long resumeId,
             @RequestHeader("X-User-Id") Long candidateId,
-            @RequestBody @Valid AddLanguageRequest req) throws ResourceNotFoundException {
+            @RequestBody @Valid AddLanguageRequest req) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(languageService.addLanguage(resumeId, candidateId, req));
     }
 
     @GetMapping
     public ResponseEntity<List<LanguageResponse>> getLanguages(
-            @PathVariable Long resumeId) throws ResourceNotFoundException {
+            @PathVariable Long resumeId) {
         return ResponseEntity.ok(languageService.getLanguages(resumeId));
     }
 
@@ -40,7 +39,7 @@ public class LanguageController {
             @PathVariable Long resumeId,
             @PathVariable Long languageId,
             @RequestHeader("X-User-Id") Long candidateId,
-            @RequestBody @Valid AddLanguageRequest req) throws ResourceNotFoundException {
+            @RequestBody @Valid AddLanguageRequest req) {
         return ResponseEntity.ok(
                 languageService.updateLanguage(languageId, resumeId, candidateId, req));
     }
@@ -49,7 +48,7 @@ public class LanguageController {
     public ResponseEntity<ApiResponse> deleteLanguage(
             @PathVariable Long resumeId,
             @PathVariable Long languageId,
-            @RequestHeader("X-User-Id") Long candidateId) throws ResourceNotFoundException {
+            @RequestHeader("X-User-Id") Long candidateId) {
         languageService.deleteLanguage(languageId, resumeId, candidateId);
         return ResponseEntity.ok(new ApiResponse("Language deleted successfully", true));
     }

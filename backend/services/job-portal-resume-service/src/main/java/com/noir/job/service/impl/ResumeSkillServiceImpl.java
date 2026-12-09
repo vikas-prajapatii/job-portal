@@ -24,8 +24,7 @@ public class ResumeSkillServiceImpl implements ResumeSkillService {
 
     @Override
     @Transactional
-    public ResumeSkillResponse addSkill(Long resumeId, Long candidateId, AddResumeSkillRequest req)
-            throws ResourceNotFoundException {
+    public ResumeSkillResponse addSkill(Long resumeId, Long candidateId, AddResumeSkillRequest req) {
         Resume resume = resumeService.getResumeEntity(resumeId);
         assertOwner(resume, candidateId, resumeId);
 
@@ -42,7 +41,7 @@ public class ResumeSkillServiceImpl implements ResumeSkillService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<ResumeSkillResponse> getSkills(Long resumeId) throws ResourceNotFoundException {
+    public List<ResumeSkillResponse> getSkills(Long resumeId) {
         resumeService.getResumeEntity(resumeId);
         return skillRepository.findByResume_IdOrderByDisplayOrderAsc(resumeId)
                 .stream().map(ResumeMapper::toSkillResponse).toList();
@@ -51,7 +50,7 @@ public class ResumeSkillServiceImpl implements ResumeSkillService {
     @Override
     @Transactional
     public ResumeSkillResponse updateSkill(Long skillId, Long resumeId, Long candidateId,
-            AddResumeSkillRequest req) throws ResourceNotFoundException {
+            AddResumeSkillRequest req) {
         ResumeSkill skill = getSkillEntity(skillId, resumeId);
         assertOwner(skill.getResume(), candidateId, resumeId);
 
@@ -65,14 +64,13 @@ public class ResumeSkillServiceImpl implements ResumeSkillService {
 
     @Override
     @Transactional
-    public void deleteSkill(Long skillId, Long resumeId, Long candidateId)
-            throws ResourceNotFoundException {
+    public void deleteSkill(Long skillId, Long resumeId, Long candidateId) {
         ResumeSkill skill = getSkillEntity(skillId, resumeId);
         assertOwner(skill.getResume(), candidateId, resumeId);
         skillRepository.delete(skill);
     }
 
-    private ResumeSkill getSkillEntity(Long skillId, Long resumeId) throws ResourceNotFoundException {
+    private ResumeSkill getSkillEntity(Long skillId, Long resumeId) {
         ResumeSkill skill = skillRepository.findById(skillId)
                 .orElseThrow(() -> new ResourceNotFoundException("Skill not found with id: " + skillId));
         if (!skill.getResume().getId().equals(resumeId)) {
@@ -81,8 +79,7 @@ public class ResumeSkillServiceImpl implements ResumeSkillService {
         return skill;
     }
 
-    private void assertOwner(Resume resume, Long candidateId, Long resumeId)
-            throws ResourceNotFoundException {
+    private void assertOwner(Resume resume, Long candidateId, Long resumeId) {
         if (!resume.getCandidateId().equals(candidateId)) {
             throw new ResourceNotFoundException("Resume not found with id: " + resumeId);
         }

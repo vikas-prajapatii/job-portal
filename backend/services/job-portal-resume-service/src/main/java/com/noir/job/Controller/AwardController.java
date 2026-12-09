@@ -2,7 +2,6 @@ package com.noir.job.controller;
 
 import com.noir.job.common.dto.response.ApiResponse;
 import com.noir.job.common.dto.response.AwardResponse;
-import com.noir.job.common.exception.ResourceNotFoundException;
 import com.noir.job.dto.request.AddAwardRequest;
 import com.noir.job.service.AwardService;
 import jakarta.validation.Valid;
@@ -24,14 +23,14 @@ public class AwardController {
     public ResponseEntity<AwardResponse> addAward(
             @PathVariable Long resumeId,
             @RequestHeader("X-User-Id") Long candidateId,
-            @RequestBody @Valid AddAwardRequest req) throws ResourceNotFoundException {
+            @RequestBody @Valid AddAwardRequest req) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(awardService.addAward(resumeId, candidateId, req));
     }
 
     @GetMapping
     public ResponseEntity<List<AwardResponse>> getAwards(
-            @PathVariable Long resumeId) throws ResourceNotFoundException {
+            @PathVariable Long resumeId) {
         return ResponseEntity.ok(awardService.getAwards(resumeId));
     }
 
@@ -40,7 +39,7 @@ public class AwardController {
             @PathVariable Long resumeId,
             @PathVariable Long awardId,
             @RequestHeader("X-User-Id") Long candidateId,
-            @RequestBody @Valid AddAwardRequest req) throws ResourceNotFoundException {
+            @RequestBody @Valid AddAwardRequest req) {
         return ResponseEntity.ok(awardService.updateAward(awardId, resumeId, candidateId, req));
     }
 
@@ -48,7 +47,7 @@ public class AwardController {
     public ResponseEntity<ApiResponse> deleteAward(
             @PathVariable Long resumeId,
             @PathVariable Long awardId,
-            @RequestHeader("X-User-Id") Long candidateId) throws ResourceNotFoundException {
+            @RequestHeader("X-User-Id") Long candidateId) {
         awardService.deleteAward(awardId, resumeId, candidateId);
         return ResponseEntity.ok(new ApiResponse("Award deleted successfully", true));
     }

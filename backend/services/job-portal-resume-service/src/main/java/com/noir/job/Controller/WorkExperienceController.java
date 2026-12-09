@@ -2,7 +2,6 @@ package com.noir.job.controller;
 
 import com.noir.job.common.dto.response.ApiResponse;
 import com.noir.job.common.dto.response.WorkExperienceResponse;
-import com.noir.job.common.exception.ResourceNotFoundException;
 import com.noir.job.dto.request.AddWorkExperienceRequest;
 import com.noir.job.service.WorkExperienceService;
 import jakarta.validation.Valid;
@@ -24,14 +23,14 @@ public class WorkExperienceController {
     public ResponseEntity<WorkExperienceResponse> addWorkExperience(
             @PathVariable Long resumeId,
             @RequestHeader("X-User-Id") Long candidateId,
-            @RequestBody @Valid AddWorkExperienceRequest req) throws ResourceNotFoundException {
+            @RequestBody @Valid AddWorkExperienceRequest req) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(workExperienceService.addWorkExperience(resumeId, candidateId, req));
     }
 
     @GetMapping
     public ResponseEntity<List<WorkExperienceResponse>> getWorkExperiences(
-            @PathVariable Long resumeId) throws ResourceNotFoundException {
+            @PathVariable Long resumeId) {
         return ResponseEntity.ok(workExperienceService.getWorkExperiences(resumeId));
     }
 
@@ -40,7 +39,7 @@ public class WorkExperienceController {
             @PathVariable Long resumeId,
             @PathVariable Long experienceId,
             @RequestHeader("X-User-Id") Long candidateId,
-            @RequestBody @Valid AddWorkExperienceRequest req) throws ResourceNotFoundException {
+            @RequestBody @Valid AddWorkExperienceRequest req) {
         return ResponseEntity.ok(
                 workExperienceService.updateWorkExperience(experienceId, resumeId, candidateId, req));
     }
@@ -49,7 +48,7 @@ public class WorkExperienceController {
     public ResponseEntity<ApiResponse> deleteWorkExperience(
             @PathVariable Long resumeId,
             @PathVariable Long experienceId,
-            @RequestHeader("X-User-Id") Long candidateId) throws ResourceNotFoundException {
+            @RequestHeader("X-User-Id") Long candidateId) {
         workExperienceService.deleteWorkExperience(experienceId, resumeId, candidateId);
         return ResponseEntity.ok(new ApiResponse("Work experience deleted successfully", true));
     }

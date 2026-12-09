@@ -23,7 +23,7 @@ public class MailServiceImpl implements MailService {
     private String fromEmail;
 
     @Override
-    public void sendOtp(String to, String otp) throws EmailDeliveryException {
+    public void sendOtp(String to, String otp) {
         try {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true);
@@ -73,7 +73,7 @@ public class MailServiceImpl implements MailService {
     }
 
     @Override
-    public void sendPasswordResetLink(String to, String resetLink) throws EmailDeliveryException {
+    public void sendPasswordResetLink(String to, String resetLink) {
         try {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true);

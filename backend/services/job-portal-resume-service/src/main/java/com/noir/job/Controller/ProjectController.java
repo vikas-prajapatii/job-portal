@@ -2,7 +2,6 @@ package com.noir.job.controller;
 
 import com.noir.job.common.dto.response.ApiResponse;
 import com.noir.job.common.dto.response.ProjectResponse;
-import com.noir.job.common.exception.ResourceNotFoundException;
 import com.noir.job.dto.request.AddProjectRequest;
 import com.noir.job.service.ProjectService;
 import jakarta.validation.Valid;
@@ -24,14 +23,14 @@ public class ProjectController {
     public ResponseEntity<ProjectResponse> addProject(
             @PathVariable Long resumeId,
             @RequestHeader("X-User-Id") Long candidateId,
-            @RequestBody @Valid AddProjectRequest req) throws ResourceNotFoundException {
+            @RequestBody @Valid AddProjectRequest req) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(projectService.addProject(resumeId, candidateId, req));
     }
 
     @GetMapping
     public ResponseEntity<List<ProjectResponse>> getProjects(
-            @PathVariable Long resumeId) throws ResourceNotFoundException {
+            @PathVariable Long resumeId) {
         return ResponseEntity.ok(projectService.getProjects(resumeId));
     }
 
@@ -40,7 +39,7 @@ public class ProjectController {
             @PathVariable Long resumeId,
             @PathVariable Long projectId,
             @RequestHeader("X-User-Id") Long candidateId,
-            @RequestBody @Valid AddProjectRequest req) throws ResourceNotFoundException {
+            @RequestBody @Valid AddProjectRequest req) {
         return ResponseEntity.ok(
                 projectService.updateProject(projectId, resumeId, candidateId, req));
     }
@@ -49,7 +48,7 @@ public class ProjectController {
     public ResponseEntity<ApiResponse> deleteProject(
             @PathVariable Long resumeId,
             @PathVariable Long projectId,
-            @RequestHeader("X-User-Id") Long candidateId) throws ResourceNotFoundException {
+            @RequestHeader("X-User-Id") Long candidateId) {
         projectService.deleteProject(projectId, resumeId, candidateId);
         return ResponseEntity.ok(new ApiResponse("Project deleted successfully", true));
     }

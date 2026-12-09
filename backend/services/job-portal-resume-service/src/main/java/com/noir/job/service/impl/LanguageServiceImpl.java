@@ -24,8 +24,7 @@ public class LanguageServiceImpl implements LanguageService {
 
     @Override
     @Transactional
-    public LanguageResponse addLanguage(Long resumeId, Long candidateId, AddLanguageRequest req)
-            throws ResourceNotFoundException {
+    public LanguageResponse addLanguage(Long resumeId, Long candidateId, AddLanguageRequest req) {
         Resume resume = resumeService.getResumeEntity(resumeId);
         assertOwner(resume, candidateId, resumeId);
 
@@ -41,7 +40,7 @@ public class LanguageServiceImpl implements LanguageService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<LanguageResponse> getLanguages(Long resumeId) throws ResourceNotFoundException {
+    public List<LanguageResponse> getLanguages(Long resumeId) {
         resumeService.getResumeEntity(resumeId);
         return languageRepository.findByResume_IdOrderByDisplayOrderAsc(resumeId)
                 .stream().map(ResumeMapper::toLanguageResponse).toList();
@@ -50,7 +49,7 @@ public class LanguageServiceImpl implements LanguageService {
     @Override
     @Transactional
     public LanguageResponse updateLanguage(Long languageId, Long resumeId, Long candidateId,
-            AddLanguageRequest req) throws ResourceNotFoundException {
+            AddLanguageRequest req) {
         Language lang = getLanguageEntity(languageId, resumeId);
         assertOwner(lang.getResume(), candidateId, resumeId);
 
@@ -63,14 +62,13 @@ public class LanguageServiceImpl implements LanguageService {
 
     @Override
     @Transactional
-    public void deleteLanguage(Long languageId, Long resumeId, Long candidateId)
-            throws ResourceNotFoundException {
+    public void deleteLanguage(Long languageId, Long resumeId, Long candidateId) {
         Language lang = getLanguageEntity(languageId, resumeId);
         assertOwner(lang.getResume(), candidateId, resumeId);
         languageRepository.delete(lang);
     }
 
-    private Language getLanguageEntity(Long languageId, Long resumeId) throws ResourceNotFoundException {
+    private Language getLanguageEntity(Long languageId, Long resumeId) {
         Language lang = languageRepository.findById(languageId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Language not found with id: " + languageId));
@@ -80,8 +78,7 @@ public class LanguageServiceImpl implements LanguageService {
         return lang;
     }
 
-    private void assertOwner(Resume resume, Long candidateId, Long resumeId)
-            throws ResourceNotFoundException {
+    private void assertOwner(Resume resume, Long candidateId, Long resumeId) {
         if (!resume.getCandidateId().equals(candidateId)) {
             throw new ResourceNotFoundException("Resume not found with id: " + resumeId);
         }
