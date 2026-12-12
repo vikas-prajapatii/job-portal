@@ -241,7 +241,7 @@ export default function JobCard({ job }) {
                       e.stopPropagation()
                       navigate(`/apply/${job.id}`)
                     }}
-                    className="text-xs h-7 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
+                    className="cursor-pointer text-xs h-7 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
                   >
                     Quick Apply
                   </Button>
