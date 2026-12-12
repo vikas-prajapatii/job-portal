@@ -1,25 +1,22 @@
-﻿import { useNavigate } from "react-router-dom"
+﻿import { useMemo } from "react"
+import { useNavigate } from "react-router-dom"
 import { useDispatch, useSelector } from "react-redux"
 import { logout } from "@/store/user/userAuth"
 import {
   Menu,
   Search,
-  Bell,
   ChevronDown,
-  User,
   Building2,
   Settings,
   LogOut,
   FileText,
   BrainCircuit,
-  CalendarCheck,
-  Megaphone,
 } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import ThemeToggle from "@/components/ui/ThemeToggle"
+import NotificationMenu, { formatRelativeTime } from "@/components/ui/NotificationMenu"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Badge } from "@/components/ui/badge"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -29,49 +26,29 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 
-const notifications = [
-  {
-    id: 1,
-    icon: FileText,
-    title: "New application received",
-    desc: "Alex Chen applied for Senior React Developer",
-    time: "3 min ago",
-    iconColor: "text-brand",
-    iconBg: "bg-blue-50",
-  },
-  {
-    id: 2,
-    icon: BrainCircuit,
-    title: "AI screening complete",
-    desc: "12 candidates auto-shortlisted for Frontend Engineer",
-    time: "25 min ago",
-    iconColor: "text-violet-600",
-    iconBg: "bg-violet-50",
-  },
-  {
-    id: 3,
-    icon: CalendarCheck,
-    title: "Interview scheduled",
-    desc: "Maria Santos — tomorrow at 11:00 AM",
-    time: "1 hr ago",
-    iconColor: "text-emerald-600",
-    iconBg: "bg-emerald-50",
-  },
-  {
-    id: 4,
-    icon: Megaphone,
-    title: "Job posting expiring soon",
-    desc: '"Backend Engineer" expires in 2 days',
-    time: "3 hr ago",
-    iconColor: "text-amber-600",
-    iconBg: "bg-amber-50",
-  },
-]
-
 export default function Navbar({ onMenuClick }) {
   const { user } = useSelector((state) => state.auth)
+  const { applications } = useSelector((state) => state.application)
+  const { myJobs } = useSelector((state) => state.job)
   const dispatch = useDispatch()
   const navigate = useNavigate()
+
+  const notifications = useMemo(() => {
+    const jobTitleById = new Map((myJobs || []).map((j) => [j.id, j.title]))
+    return (applications || [])
+      .filter((a) => a.isRead === false || a.aiShortlistStatus === "AUTO_SHORTLISTED")
+      .slice(0, 10)
+      .map((a) => ({
+        key: `emp-app-${a.id}-${a.status}-${a.aiShortlistStatus || "none"}`,
+        title: a.aiShortlistStatus === "AUTO_SHORTLISTED" ? "AI auto-shortlisted candidate" : "New unread application",
+        desc: jobTitleById.get(a.jobId) || `Application #${a.id}`,
+        time: formatRelativeTime(a.updatedAt || a.appliedAt),
+        href: `/employer/applications/${a.id}`,
+        icon: a.aiShortlistStatus === "AUTO_SHORTLISTED" ? BrainCircuit : FileText,
+        iconColor: a.aiShortlistStatus === "AUTO_SHORTLISTED" ? "text-violet-600" : "text-brand",
+        iconBg: a.aiShortlistStatus === "AUTO_SHORTLISTED" ? "bg-violet-50" : "bg-blue-50",
+      }))
+  }, [applications, myJobs])
 
   const handleLogout = () => {
     dispatch(logout())
@@ -115,56 +92,13 @@ export default function Navbar({ onMenuClick }) {
       <div className="flex items-center gap-2 ml-auto">
         <ThemeToggle className="h-9 w-9 rounded-full" />
 
-        {/* Notifications */}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="relative text-slate-600 hover:text-slate-900">
-              <Bell className="h-5 w-5" />
-              <Badge className="absolute -right-1 -top-1 h-5 w-5 rounded-full p-0 text-[10px] flex items-center justify-center bg-brand hover:bg-brand border-2 border-white">
-                {notifications.length}
-              </Badge>
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-[calc(100vw-1.5rem)] sm:w-80">
-            <DropdownMenuLabel className="flex items-center justify-between py-3">
-              <span className="font-semibold">Notifications</span>
-              <span className="text-xs font-normal text-slate-400">
-                {notifications.length} unread
-              </span>
-            </DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <div className="max-h-72 overflow-y-auto">
-              {notifications.map((n, i) => {
-                const Icon = n.icon
-                return (
-                  <div key={n.id}>
-                    <div className="flex items-start gap-3 px-3 py-3 hover:bg-slate-50 cursor-pointer transition-colors">
-                      <div
-                        className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${n.iconBg}`}
-                      >
-                        <Icon className={`h-3.5 w-3.5 ${n.iconColor}`} />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-slate-900 leading-tight">
-                          {n.title}
-                        </p>
-                        <p className="text-xs text-slate-500 mt-0.5 truncate">{n.desc}</p>
-                        <p className="text-[11px] text-slate-400 mt-1">{n.time}</p>
-                      </div>
-                    </div>
-                    {i < notifications.length - 1 && <DropdownMenuSeparator />}
-                  </div>
-                )
-              })}
-            </div>
-            <DropdownMenuSeparator />
-            <div className="p-2">
-              <Button variant="ghost" className="w-full text-xs h-8 text-slate-500 hover:text-slate-900">
-                View All Notifications
-              </Button>
-            </div>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        {/* Real Notifications */}
+        <NotificationMenu
+          notifications={notifications}
+          viewAllHref="/employer/applications"
+          viewAllLabel="View all applications"
+          emptyText="No unread applications or alerts."
+        />
 
         {/* Profile dropdown */}
         <DropdownMenu>

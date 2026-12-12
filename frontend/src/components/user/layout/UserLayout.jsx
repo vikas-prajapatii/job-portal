@@ -4,12 +4,14 @@ import { useDispatch } from "react-redux"
 import UserNavbar from "./UserNavbar"
 import Footer from "./Footer"
 import { fetchMySavedJobs } from "@/store/savedJob/savedJobThunk"
+import { fetchMyApplications } from "@/store/application/applicationThunk"
 
 export default function UserLayout() {
   const dispatch = useDispatch()
 
   useEffect(() => {
     dispatch(fetchMySavedJobs())
+    dispatch(fetchMyApplications())
   }, [dispatch])
 
   return (

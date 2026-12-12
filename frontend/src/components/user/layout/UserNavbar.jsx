@@ -1,10 +1,11 @@
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { Link, useNavigate, useLocation } from "react-router-dom"
 import { useDispatch, useSelector } from "react-redux"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import ThemeToggle from "@/components/ui/ThemeToggle"
+import NotificationMenu, { formatRelativeTime } from "@/components/ui/NotificationMenu"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,10 +15,18 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {
-  Search, Bell, User, Briefcase, FileText, Sparkles, Settings,
-  LogOut, ScrollText, Bookmark, Target, Menu, X,
+  Search, User, Briefcase, FileText, Sparkles, Settings,
+  LogOut, ScrollText, Bookmark, Target, Menu, X, CheckCircle2,
 } from "lucide-react"
 import { logout } from "@/store/user/userAuth"
+
+const STATUS_NOTIF_LABEL = {
+  REVIEWING: { title: "Application under review", color: "text-blue-600", bg: "bg-blue-50" },
+  SHORTLISTED: { title: "Application shortlisted", color: "text-emerald-600", bg: "bg-emerald-50" },
+  INTERVIEW_SCHEDULED: { title: "Interview scheduled", color: "text-violet-600", bg: "bg-violet-50" },
+  HIRED: { title: "Offer / Hired update", color: "text-emerald-600", bg: "bg-emerald-50" },
+  REJECTED: { title: "Application status updated", color: "text-slate-600", bg: "bg-slate-100" },
+}
 
 export default function UserNavbar() {
   const navigate = useNavigate()
@@ -25,6 +34,44 @@ export default function UserNavbar() {
   const dispatch = useDispatch()
   const { user } = useSelector((state) => state.auth)
   const { savedJobs } = useSelector((state) => state.savedJob)
+  const { myApplications } = useSelector((state) => state.application)
+  const { jobs } = useSelector((state) => state.job)
+
+  const notifications = useMemo(() => {
+    const jobTitleById = new Map((jobs || []).map((j) => [j.id, j.title]))
+    return (myApplications || [])
+      .filter((app) => app.status && app.status !== "WITHDRAWN")
+      .flatMap((app) => {
+        const jobLabel = jobTitleById.get(app.jobId) || `Application #${app.id}`
+        const meta = STATUS_NOTIF_LABEL[app.status]
+        if (meta) {
+          return [{
+            key: `cand-status-${app.id}-${app.status}`,
+            title: meta.title,
+            desc: jobLabel,
+            time: formatRelativeTime(app.updatedAt || app.appliedAt),
+            href: "/applications",
+            icon: CheckCircle2,
+            iconColor: meta.color,
+            iconBg: meta.bg,
+          }]
+        }
+        if (app.aiShortlistStatus === "AUTO_SHORTLISTED" || app.aiShortlistStatus === "REVIEW_RECOMMENDED") {
+          return [{
+            key: `cand-ai-${app.id}-${app.aiShortlistStatus}`,
+            title: "AI screening completed",
+            desc: `${jobLabel}${app.aiScore != null ? ` (Score: ${app.aiScore}/100)` : ""}`,
+            time: formatRelativeTime(app.updatedAt || app.appliedAt),
+            href: "/applications",
+            icon: Sparkles,
+            iconColor: "text-brand",
+            iconBg: "bg-blue-50",
+          }]
+        }
+        return []
+      })
+      .slice(0, 10)
+  }, [myApplications, jobs])
 
   const [searchQuery, setSearchQuery] = useState("")
   const [searchLocation, setSearchLocation] = useState("")
@@ -155,50 +202,13 @@ export default function UserNavbar() {
             {/* One-Click Dark / Light Theme Toggle */}
             <ThemeToggle className="h-9 w-9 rounded-full" />
 
-            {/* Notifications */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="relative h-9 w-9">
-                  <Bell className="h-5 w-5" />
-                  <Badge className="absolute -top-0.5 -right-0.5 h-4.5 w-4.5 flex items-center justify-center p-0 text-[10px]">
-                    3
-                  </Badge>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-[calc(100vw-1.5rem)] sm:w-80">
-                <DropdownMenuLabel>Notifications</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <div className="space-y-2 p-2">
-                  <div className="rounded-lg border p-3 hover:bg-slate-50 cursor-pointer">
-                    <p className="text-sm font-medium">Application Update</p>
-                    <p className="text-xs text-slate-600 mt-1">
-                      Your application for Senior React Developer has been shortlisted
-                    </p>
-                    <p className="text-xs text-slate-400 mt-1">2 hours ago</p>
-                  </div>
-                  <div className="rounded-lg border p-3 hover:bg-slate-50 cursor-pointer">
-                    <p className="text-sm font-medium">New Job Match</p>
-                    <p className="text-xs text-slate-600 mt-1">
-                      5 new jobs match your profile
-                    </p>
-                    <p className="text-xs text-slate-400 mt-1">5 hours ago</p>
-                  </div>
-                  <div className="rounded-lg border p-3 hover:bg-slate-50 cursor-pointer">
-                    <p className="text-sm font-medium">Profile View</p>
-                    <p className="text-xs text-slate-600 mt-1">
-                      Your profile was viewed by TechCorp Inc.
-                    </p>
-                    <p className="text-xs text-slate-400 mt-1">1 day ago</p>
-                  </div>
-                </div>
-                <DropdownMenuSeparator />
-                <div className="p-2">
-                  <Button variant="ghost" className="w-full text-sm">
-                    View all notifications
-                  </Button>
-                </div>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            {/* Real Event Notifications */}
+            <NotificationMenu
+              notifications={notifications}
+              viewAllHref="/applications"
+              viewAllLabel="View my applications"
+              emptyText="No application updates yet."
+            />
 
             {/* User Menu */}
             <DropdownMenu>
