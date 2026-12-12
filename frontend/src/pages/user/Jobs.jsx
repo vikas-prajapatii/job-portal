@@ -107,14 +107,21 @@ export default function Jobs() {
 
   useEffect(() => { dispatch(fetchMyApplications()) }, [dispatch])
 
-  // Debounced API fetch when keyword / location changes
+  // Fetch jobs immediately on initial mount / cleared search; debounce only while typing
   const debounceRef = useRef(null)
+  const hasFetchedRef = useRef(false)
   useEffect(() => {
     clearTimeout(debounceRef.current)
-    debounceRef.current = setTimeout(() => {
+    const runFetch = () => {
+      hasFetchedRef.current = true
       dispatch(fetchJobs({ keyword: keyword || undefined, location: location || undefined }))
       setPage(1)
-    }, 400)
+    }
+    if (!hasFetchedRef.current || (!keyword && !location)) {
+      runFetch()
+      return undefined
+    }
+    debounceRef.current = setTimeout(runFetch, 300)
     return () => clearTimeout(debounceRef.current)
   }, [keyword, location, dispatch])
 
@@ -398,7 +405,7 @@ export default function Jobs() {
               </Card>
             )}
 
-            {(jobsLoading || isEnhancingSearch) && Array.from({ length: 5 }).map((_, i) => (
+            {((jobsLoading && jobs.length === 0) || isEnhancingSearch) && Array.from({ length: 5 }).map((_, i) => (
               <JobCardSkeleton key={i} />
             ))}
 

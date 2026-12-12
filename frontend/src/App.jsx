@@ -63,23 +63,11 @@ import AdminCompanies from "./pages/admin/Companies";
 import AdminSettings from "./pages/admin/Settings";
 import AdminJobMeta from "./pages/admin/JobMeta";
 import AdminSubscriptions from "./pages/admin/Subscriptions";
-import { useEffect } from "react";
-import { fetchCurrentUser } from "./store/user/userThunk";
-import { useDispatch } from "react-redux";
 import AIScreening from "./pages/employer/AiScreening/AIScreening";
 import ApplicationDetail from "./pages/employer/Applications/ApplicationDetail";
 
 function App() {
-  const dispatch = useDispatch();
   const { theme } = useTheme();
-
-  useEffect(()=>{
-    const accessToken = localStorage.getItem("accessToken");
-    if (accessToken){
-      dispatch(fetchCurrentUser());
-    }
-    
-  },[])
   return (
     <Router>
       <AppBootstrap>

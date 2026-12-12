@@ -304,6 +304,22 @@ services:
     networks:
       - job-portal-net
 
+  redis:
+    image: redis:7-alpine
+    container_name: job-portal-redis
+    mem_limit: 256m
+    mem_reservation: 128m
+    cpus: 0.25
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - job-portal-net
+
   job-service:
     image: vikasprajapatii/job-portal-job-service:latest
     container_name: job-portal-job-service
@@ -315,6 +331,8 @@ services:
     depends_on:
       jobdb:
         condition: service_healthy
+      redis:
+        condition: service_healthy
       config-server:
         condition: service_healthy
     environment:
@@ -322,6 +340,8 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://jobdb:5432/job_portal_job
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      SPRING_REDIS_HOST: redis
+      SPRING_REDIS_PORT: 6379
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery:8761/eureka/
       EUREKA_URL: http://discovery:8761/eureka
       SERVER_PORT: 9003

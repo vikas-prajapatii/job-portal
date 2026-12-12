@@ -3,10 +3,15 @@ spring:
     name: job-portal-job-service
   config:
     import: optional:configserver:${SPRING_CONFIG_SERVER_URL:http://localhost:8888}
+  jpa:
+    properties:
+      hibernate:
+        default_batch_fetch_size: 100
   data:
     redis:
-      host: localhost
-      port: 6379
+      host: ${SPRING_REDIS_HOST:localhost}
+      port: ${SPRING_REDIS_PORT:6379}
+      timeout: 500ms
   cache:
     type: redis
     redis:

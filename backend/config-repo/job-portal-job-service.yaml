@@ -3,7 +3,12 @@ server:
 spring:
   datasource:
     url: jdbc:postgresql://localhost:5432/job_portal_job
+  jpa:
+    properties:
+      hibernate:
+        default_batch_fetch_size: 100
   data:
     redis:
       host: ${SPRING_REDIS_HOST:localhost}
       port: ${SPRING_REDIS_PORT:6379}
+      timeout: 500ms

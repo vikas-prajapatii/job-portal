@@ -39,7 +39,10 @@ import org.springframework.data.domain.Sort;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -154,14 +157,11 @@ public class JobServiceImpl implements JobService {
     @Transactional(readOnly = true)
     @Cacheable(value = "jobs")
     public List<JobResponse> getJobs(JobSearchRequest req) {
-        List<Job> jobs=jobRepository.findAll(JobSpecification.build(req));
-
-        return jobs.stream().map(
-                job->{
-
-                    return convertToResponse(job);
-                }
-        ).collect(Collectors.toList());
+        List<Job> jobs = jobRepository.findAll(
+                JobSpecification.build(req),
+                Sort.by(Sort.Direction.DESC, "createdAt")
+        );
+        return convertToResponseList(jobs);
     }
 
     @Override
@@ -172,33 +172,25 @@ public class JobServiceImpl implements JobService {
     @Override
     @Transactional(readOnly = true)
     public List<JobResponse> getJobsByCompany(Long companyId) {
-        return jobRepository.findByCompanyIdAndActiveTrue(companyId).stream()
-                .map(this::convertToResponse)
-                .collect(Collectors.toList());
+        return convertToResponseList(jobRepository.findByCompanyIdAndActiveTrue(companyId));
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<JobResponse> getJobsByEmployer(Long employerId) {
-        return jobRepository.findByEmployerId(employerId).stream()
-                .map(this::convertToResponse)
-                .collect(Collectors.toList());
+        return convertToResponseList(jobRepository.findByEmployerId(employerId));
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<JobResponse> getJobsByCategory(Long categoryId) {
-        return jobRepository.findByCategory_Id(categoryId).stream()
-                .map(this::convertToResponse)
-                .collect(Collectors.toList());
+        return convertToResponseList(jobRepository.findByCategory_Id(categoryId));
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<JobResponse> getAllJobsAdmin() {
-        return jobRepository.findAll(Sort.by(Sort.Direction.DESC, "createdAt")).stream()
-                .map(this::convertToResponse)
-                .collect(Collectors.toList());
+        return convertToResponseList(jobRepository.findAll(Sort.by(Sort.Direction.DESC, "createdAt")));
     }
 
     // ── Update ────────────────────────────────────────────────────────────────
@@ -334,11 +326,37 @@ public class JobServiceImpl implements JobService {
                 .build();
     }
 
+    private List<JobResponse> convertToResponseList(List<Job> jobs) {
+        if (jobs == null || jobs.isEmpty()) {
+            return Collections.emptyList();
+        }
+        Set<Long> companyIds = jobs.stream()
+                .map(Job::getCompanyId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+
+        Map<Long, CompanySummaryResponse> companyMap = new HashMap<>();
+        for (Long companyId : companyIds) {
+            companyMap.put(companyId, fetchCompanySummarySafely(companyId));
+        }
+
+        return jobs.stream()
+                .map(job -> JobMapper.toResponse(job, companyMap.get(job.getCompanyId())))
+                .collect(Collectors.toList());
+    }
+
+    private CompanySummaryResponse fetchCompanySummarySafely(Long companyId) {
+        if (companyId == null) {
+            return null;
+        }
+        try {
+            return companyClient.getCompanySummaryById(companyId);
+        } catch (FeignException ex) {
+            return null;
+        }
+    }
+
     private JobResponse convertToResponse(Job job) {
-        CompanySummaryResponse companySummaryResponse = companyClient
-                .getCompanySummaryById(job.getCompanyId());
-
-        return JobMapper.toResponse(job, companySummaryResponse);
-
+        return JobMapper.toResponse(job, fetchCompanySummarySafely(job.getCompanyId()));
     }
 }
