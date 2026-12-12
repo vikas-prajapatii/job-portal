@@ -17,6 +17,7 @@ import {
 } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
+import ThemeToggle from "@/components/ui/ThemeToggle"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -114,6 +115,7 @@ export default function AdminHeader({ onMenuClick }) {
 
       {/* Right side actions */}
       <div className="flex items-center gap-2 ml-auto">
+        <ThemeToggle className="h-9 w-9 rounded-full" />
 
         {/* Notifications */}
         <DropdownMenu>
@@ -125,7 +127,7 @@ export default function AdminHeader({ onMenuClick }) {
               </Badge>
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-80">
+          <DropdownMenuContent align="end" className="w-[calc(100vw-1.5rem)] sm:w-80">
             <DropdownMenuLabel className="flex items-center justify-between py-3">
               <span className="font-semibold">Notifications</span>
               <span className="text-xs font-normal text-slate-400">

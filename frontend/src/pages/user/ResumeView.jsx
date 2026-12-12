@@ -2,6 +2,7 @@
 import { useParams, useNavigate } from "react-router-dom"
 import { useDispatch, useSelector } from "react-redux"
 import { Button } from "@/components/ui/button"
+import ThemeToggle from "@/components/ui/ThemeToggle"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   ArrowLeft, Pencil, Printer, Download, FileText, LayoutTemplate,
@@ -125,6 +126,7 @@ export default function ResumeView() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <ThemeToggle className="h-8 w-8 rounded-full" />
           {!isUploaded && (
             <div className="hidden md:flex items-center gap-1 bg-muted/60 border border-border rounded-lg p-1 mr-1">
               <LayoutTemplate className="h-3.5 w-3.5 text-muted-foreground ml-1.5 mr-1" />
@@ -166,7 +168,7 @@ export default function ResumeView() {
       </div>
 
       {/* Resume paper or Uploaded document viewer */}
-      <div className="max-w-4xl mx-auto my-8 shadow-2xl rounded-lg overflow-hidden print:shadow-none print:my-0 print:max-w-full print:rounded-none">
+      <div className="max-w-4xl mx-2 sm:mx-auto my-4 sm:my-8 shadow-2xl rounded-lg overflow-hidden print:shadow-none print:my-0 print:mx-0 print:max-w-full print:rounded-none">
         {isUploaded ? (
           isPdf && fileUrl ? (
             <iframe
@@ -175,7 +177,7 @@ export default function ResumeView() {
               className="w-full h-[82vh] border-0 bg-white"
             />
           ) : (
-            <div className="bg-white p-12 text-center space-y-4">
+            <div className="bg-white p-6 sm:p-12 text-center space-y-4">
               <div className="h-16 w-16 rounded-2xl bg-indigo-50 flex items-center justify-center mx-auto">
                 <FileText className="h-8 w-8 text-indigo-600" />
               </div>
@@ -194,7 +196,9 @@ export default function ResumeView() {
             </div>
           )
         ) : (
-          <ResumePaper resume={resume} />
+          <div className="overflow-x-auto">
+            <ResumePaper resume={resume} />
+          </div>
         )}
       </div>
     </div>

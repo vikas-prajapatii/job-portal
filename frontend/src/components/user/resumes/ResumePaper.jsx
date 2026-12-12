@@ -851,5 +851,9 @@ export const TEMPLATE_MAP = {
 export default function ResumePaper({ resume }) {
   if (!resume) return null
   const TemplateComp = TEMPLATE_MAP[resume.template] ?? ProfessionalTemplate
-  return <TemplateComp resume={resume} />
+  return (
+    <div className="resume-paper bg-white text-slate-900">
+      <TemplateComp resume={resume} />
+    </div>
+  )
 }

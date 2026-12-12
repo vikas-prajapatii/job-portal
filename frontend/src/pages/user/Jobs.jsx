@@ -214,21 +214,21 @@ export default function Jobs() {
     <div className="min-h-screen bg-slate-50">
 
       {/* ── Hero ──────────────────────────────────────────────────────────── */}
-      <div className="bg-linear-to-br from-primary via-blue-950 to-indigo-950 py-12 px-4">
+      <div className="bg-linear-to-br from-primary via-blue-950 to-indigo-950 py-8 sm:py-12 px-4">
         <div className="max-w-4xl mx-auto text-center">
-          <div className="inline-flex items-center gap-2 bg-white/15 backdrop-blur-sm text-white text-sm px-3 py-1.5 rounded-full mb-4">
+          <div className="inline-flex items-center gap-2 bg-white/15 backdrop-blur-sm text-white text-xs sm:text-sm px-3 py-1.5 rounded-full mb-3 sm:mb-4">
             <Sparkles className="h-4 w-4" />
             AI-Powered Job Search
           </div>
-          <h1 className="text-3xl sm:text-4xl font-bold text-white mb-2">
+          <h1 className="text-2xl sm:text-4xl font-bold text-white mb-2">
             Find Your Next Opportunity
           </h1>
-          <p className="text-blue-100 mb-8 text-sm sm:text-base">
+          <p className="text-blue-100 mb-6 sm:mb-8 text-sm sm:text-base">
             Discover thousands of jobs matched to your skills and experience
           </p>
 
           {/* AI Search card */}
-          <div className="bg-white rounded-2xl shadow-xl p-4 space-y-3">
+          <div className="bg-white rounded-2xl shadow-xl p-3 sm:p-4 space-y-3">
             <div className="relative">
               <Wand2 className="absolute left-3 top-3 h-4 w-4 text-slate-400 pointer-events-none" />
               <textarea
@@ -242,12 +242,12 @@ export default function Jobs() {
                 className="w-full resize-none rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-4 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand transition"
               />
             </div>
-            <div className="flex items-center justify-between">
-              <p className="text-xs text-slate-400">Tip: Ctrl + Enter to search</p>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <p className="hidden sm:block text-xs text-slate-400">Tip: Ctrl + Enter to search</p>
               <Button
                 onClick={handleEnhance}
                 disabled={!aiQuery.trim() || isEnhancingSearch}
-                className="bg-brand hover:bg-brand/90 rounded-xl px-6"
+                className="w-full sm:w-auto bg-brand hover:bg-brand/90 text-white rounded-xl px-6"
               >
                 {isEnhancingSearch ? (
                   <><Loader2 className="h-4 w-4 mr-1.5 animate-spin" />Analyzing…</>
@@ -339,11 +339,11 @@ export default function Jobs() {
             )}
           </div>
 
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1.5">
-              <TrendingUp className="h-4 w-4 text-slate-400" />
+          <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
+            <div className="flex items-center gap-1.5 flex-1 sm:flex-initial">
+              <TrendingUp className="h-4 w-4 text-slate-400 shrink-0" />
               <Select value={sortBy} onValueChange={handleSortBy}>
-                <SelectTrigger className="w-44 h-9 text-sm">
+                <SelectTrigger className="w-full sm:w-44 h-9 text-sm">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -426,7 +426,7 @@ export default function Jobs() {
 
             {/* Pagination */}
             {!jobsLoading && filteredSorted.length > JOBS_PER_PAGE && (
-              <div className="flex items-center justify-center gap-1 pt-4">
+              <div className="flex flex-wrap items-center justify-center gap-1 pt-4">
                 <Button
                   variant="outline"
                   size="sm"

@@ -103,7 +103,7 @@ function SkillsGapCard({ resumes, selectedResumeId, setSelectedResumeId, skillsG
         </div>
 
         {/* Resume selector + Analyze button */}
-        <div className="flex gap-2">
+        <div className="flex flex-col sm:flex-row gap-2">
           <Select
             value={selectedResumeId}
             onValueChange={setSelectedResumeId}
@@ -127,7 +127,7 @@ function SkillsGapCard({ resumes, selectedResumeId, setSelectedResumeId, skillsG
           <Button
             onClick={onAnalyze}
             disabled={isAnalyzing || !canAnalyze}
-            className="shrink-0 bg-brand hover:bg-brand/90"
+            className="w-full sm:w-auto shrink-0 bg-brand hover:bg-brand/90 text-white"
           >
             {isAnalyzing
               ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Analyzing...</>
@@ -384,10 +384,10 @@ export default function JobDetails() {
 
           {/* Job Header Card */}
           <Card>
-            <CardContent className="p-6">
-              <div className="flex items-start gap-4">
+            <CardContent className="p-4 sm:p-6">
+              <div className="flex items-start gap-3 sm:gap-4">
                 {/* Company Logo */}
-                <div className="h-16 w-16 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center shrink-0 overflow-hidden">
+                <div className="h-12 w-12 sm:h-16 sm:w-16 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center shrink-0 overflow-hidden">
                   {job.company?.logoUrl ? (
                     <img
                       src={job.company.logoUrl}
@@ -570,7 +570,7 @@ export default function JobDetails() {
         <div className="space-y-6">
 
           {/* Apply Card */}
-          <Card className="sticky top-20">
+          <Card className="lg:sticky lg:top-20">
             <CardContent className="p-6 space-y-4">
               {hasApplied ? (
                 <Button className="w-full bg-green-100 text-green-700 border border-green-200 hover:bg-green-100 cursor-default" size="lg" disabled>

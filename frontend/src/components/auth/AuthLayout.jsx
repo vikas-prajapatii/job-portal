@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui/card"
+import ThemeToggle from "../ui/ThemeToggle"
 import { Sparkles } from "lucide-react"
 
 const AUTH_IMAGE = "https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=1600&q=80"
@@ -51,6 +52,11 @@ export default function AuthLayout({ title, description, children, footerText, f
 
       {/* ── Right panel — form ────────────────────────────────────────────── */}
       <div className="flex-1 relative overflow-hidden bg-linear-to-br from-slate-50 via-brand/5 to-slate-50">
+        {/* One-Click Theme Toggle */}
+        <div className="absolute top-4 right-4 z-20">
+          <ThemeToggle showLabel variant="outline" className="bg-white/80 backdrop-blur-sm" />
+        </div>
+
         {/* Decorative blobs */}
         <div className="absolute inset-0 overflow-hidden pointer-events-none">
           <div className="absolute -top-40 -right-40 w-80 h-80 bg-brand/10 rounded-full blur-3xl" />
@@ -79,7 +85,7 @@ export default function AuthLayout({ title, description, children, footerText, f
             {/* Auth Card */}
             <Card className="border-slate-200/60 shadow-xl backdrop-blur-sm bg-white/80 animate-in fade-in slide-in-from-bottom-4 duration-500">
               <CardHeader className="space-y-2 pb-4">
-                <CardTitle className="text-2xl font-bold text-center bg-linear-to-r from-slate-900 to-slate-700 bg-clip-text text-transparent">
+                <CardTitle className="text-2xl font-bold text-center bg-linear-to-r from-slate-900 to-slate-700 dark:from-white dark:to-slate-300 bg-clip-text text-transparent">
                   {title}
                 </CardTitle>
                 {description && (

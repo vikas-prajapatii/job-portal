@@ -3,6 +3,7 @@ import { useParams, useNavigate } from "react-router-dom"
 import { useDispatch, useSelector } from "react-redux"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
+import ThemeToggle from "@/components/ui/ThemeToggle"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Progress } from "@/components/ui/progress"
@@ -1470,6 +1471,7 @@ export default function ResumeEdit() {
 
         {/* Studio Actions */}
         <div className="flex items-center gap-2">
+          <ThemeToggle className="h-8 w-8 rounded-full" />
           <Button
             variant="outline"
             size="sm"
@@ -1480,26 +1482,28 @@ export default function ResumeEdit() {
             {showLivePreview ? "Hide Preview" : "Live Preview"}
           </Button>
           <Button variant="outline" size="sm" onClick={() => navigate(`/resumes/${resumeId}/view`)}>
-            <Eye className="h-4 w-4 mr-1.5" /> Full View
+            <Eye className="h-4 w-4 sm:mr-1.5" />
+            <span className="hidden sm:inline">Full View</span>
           </Button>
           <Button size="sm" onClick={() => window.print()} className="bg-indigo-600 hover:bg-indigo-700 text-white">
-            <Printer className="h-4 w-4 mr-1.5" /> Print / PDF
+            <Printer className="h-4 w-4 sm:mr-1.5" />
+            <span className="hidden sm:inline">Print / PDF</span>
           </Button>
         </div>
       </header>
 
       {/* Studio 3-Pane Workspace */}
-      <div className="flex flex-1 overflow-hidden print:overflow-visible print:block">
-        {/* Left Section Nav */}
-        <aside className="w-48 lg:w-52 shrink-0 bg-card border-r border-border overflow-y-auto flex flex-col print:hidden">
-          <div className="p-2.5 space-y-0.5 flex-1">
+      <div className="flex flex-col md:flex-row flex-1 overflow-hidden print:overflow-visible print:block">
+        {/* Left Section Nav (horizontal pills on mobile, vertical sidebar on md+) */}
+        <aside className="w-full md:w-52 shrink-0 bg-card border-b md:border-b-0 md:border-r border-border overflow-x-auto md:overflow-y-auto flex md:flex-col print:hidden">
+          <div className="p-2 md:p-2.5 flex flex-row md:flex-col gap-1 md:gap-0.5 md:space-y-0.5 flex-1">
             {SECTIONS.map(({ key, label, icon: Icon }) => {
               const active = activeSection === key
               return (
                 <button
                   key={key}
                   onClick={() => setActive(key)}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs sm:text-sm transition-all ${
+                  className={`shrink-0 md:w-full flex items-center justify-between gap-2 px-3 py-1.5 md:py-2 rounded-lg text-xs sm:text-sm transition-all whitespace-nowrap ${
                     active
                       ? "bg-indigo-600 text-white font-medium shadow-xs"
                       : "text-muted-foreground hover:bg-muted hover:text-foreground"

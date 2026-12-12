@@ -89,11 +89,11 @@ export default function JobCard({ job }) {
   return (
     <Link to={`/jobs/${job.id}`} className="block group">
       <Card className="transition-all duration-200 group-hover:shadow-md group-hover:-translate-y-0.5">
-        <CardContent className="p-6">
-          <div className="flex items-start gap-4">
+        <CardContent className="p-4 sm:p-6">
+          <div className="flex items-start gap-3 sm:gap-4">
 
             {/* Company Logo — same size as JobDetails header */}
-            <div className="h-16 w-16 rounded-xl border border-slate-200s bg-slate-50s flex items-center justify-center shrink-0 overflow-hidden">
+            <div className="h-12 w-12 sm:h-16 sm:w-16 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center shrink-0 overflow-hidden">
               {job.company?.logoUrl ? (
                 <img
                   src={job.company?.logoUrl || "https://cdn.pixabay.com/photo/2020/09/19/23/42/architecture-5585737_1280.jpg"}
@@ -232,7 +232,7 @@ export default function JobCard({ job }) {
                   <Button
                     size="sm"
                     onClick={(e) => e.preventDefault()}
-                    className="text-xs h-7 opacity-0 group-hover:opacity-100 transition-opacity"
+                    className="text-xs h-7 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
                   >
                     Quick Apply
                   </Button>

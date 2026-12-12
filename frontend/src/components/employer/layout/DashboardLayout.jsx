@@ -31,7 +31,7 @@ export default function DashboardLayout() {
         <Navbar onMenuClick={() => setMobileMenuOpen(true)} />
 
         {/* Page Content */}
-        <main className="flex-1 overflow-y-auto p-6 lg:p-8">
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
           <Outlet />
         </main>
       </div>

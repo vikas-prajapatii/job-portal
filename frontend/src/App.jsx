@@ -5,6 +5,7 @@ import {
   Navigate,
 } from "react-router-dom";
 import { Toaster } from "sonner";
+import { useTheme } from "./context/ThemeContext";
 
 // Auth Components
 import AppBootstrap from "./components/auth/AppBootstrap";
@@ -70,6 +71,7 @@ import ApplicationDetail from "./pages/employer/Applications/ApplicationDetail";
 
 function App() {
   const dispatch = useDispatch();
+  const { theme } = useTheme();
 
   useEffect(()=>{
     const accessToken = localStorage.getItem("accessToken");
@@ -81,7 +83,7 @@ function App() {
   return (
     <Router>
       <AppBootstrap>
-        <Toaster position="top-right" richColors />
+        <Toaster position="top-right" richColors theme={theme} />
         <Routes>
           {/* Public Routes - Accessible to everyone */}
           <Route path="/" element={<LandingPage />} />
