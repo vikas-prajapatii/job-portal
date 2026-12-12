@@ -17,6 +17,7 @@ import { fetchJobs } from "@/store/job/jobThunk"
 import { getJobMatchRecommendations, getJobMatchRecommendationsFromFile } from "@/store/ai/aiThunk"
 import { clearJobRecommendations } from "@/store/ai/aiSlice"
 import { fetchUploadedResumeAsFile, serializeResume } from "@/utils/serializeResume"
+import AiGenerationLoader from "@/components/ui/AiGenerationLoader"
 
 const MAX_BYTES = 10 * 1024 * 1024
 const ALLOWED_EXT = /\.(pdf|doc|docx|txt)$/i
@@ -437,6 +438,21 @@ export default function JobMatchRecommendations() {
         </Button>
       </div>
 
+      {isBusy && (
+        <AiGenerationLoader
+          variant="matches"
+          theme="orange"
+          title={isPreparing ? "Loading your resume profile" : "AI is scoring & ranking open jobs"}
+          stepIntervalMs={950}
+          steps={[
+            "Analyzing candidate profile & stack…",
+            `Evaluating ${jobs.length} live job postings…`,
+            "Scoring skills, salary & work mode fit…",
+            "Ranking your best-fit career matches…",
+          ]}
+        />
+      )}
+
       {aiError && !isBusy && !result && (
         <Card className="border-red-200 bg-red-50">
           <CardContent className="p-4 flex items-center gap-3 text-sm text-red-700">
@@ -447,8 +463,8 @@ export default function JobMatchRecommendations() {
       )}
 
       {/* Results Dashboard */}
-      {result && (
-        <div className="space-y-6">
+      {!isBusy && result && (
+        <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
           {/* Profile Summary & Suggested Career Tracks */}
           <Card>
             <CardContent className="p-5 space-y-4">

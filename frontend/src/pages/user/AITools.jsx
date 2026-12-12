@@ -21,6 +21,7 @@ import { fetchUploadedResumeAsFile, serializeResume } from "@/utils/serializeRes
 import CareerFeedbackDialog from "@/components/user/resumes/CareerFeedbackDialog"
 import SkillGapAnalyzer from "@/components/user/ai/SkillGapAnalyzer"
 import JobMatchRecommendations from "@/components/user/ai/JobMatchRecommendations"
+import AiGenerationLoader from "@/components/ui/AiGenerationLoader"
 
 const aiTools = [
   {
@@ -340,6 +341,21 @@ function ResumeAnalyzer() {
         </CardContent>
       </Card>
 
+      {isBusy && (
+        <AiGenerationLoader
+          variant="resume"
+          theme="blue"
+          title={isPreparing ? "Preparing your resume for AI review" : "AI is analyzing your resume"}
+          stepIntervalMs={950}
+          steps={[
+            "Extracting resume text & structure…",
+            "Scanning technical skills & keywords…",
+            "Benchmarking ATS score & impact bullets…",
+            "Compiling personalized improvements…",
+          ]}
+        />
+      )}
+
       {aiError && !isBusy && !analysis && (
         <Card className="border-red-200 bg-red-50">
           <CardContent className="p-4 flex items-center gap-3 text-sm text-red-700">
@@ -349,8 +365,8 @@ function ResumeAnalyzer() {
         </Card>
       )}
 
-      {analysis && (
-        <Card>
+      {!isBusy && analysis && (
+        <Card className="animate-in fade-in slide-in-from-bottom-2 duration-300">
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <CardTitle>Analysis Results</CardTitle>
@@ -523,7 +539,22 @@ Best regards,
         </CardContent>
       </Card>
 
-      {generatedLetter && (
+      {isGenerating && (
+        <AiGenerationLoader
+          variant="editor"
+          theme="indigo"
+          title="Crafting your tailored cover letter"
+          stepIntervalMs={600}
+          steps={[
+            "Reviewing role & company context…",
+            "Aligning key achievements…",
+            "Polishing tone & structure…",
+            "Finalizing draft…",
+          ]}
+        />
+      )}
+
+      {!isGenerating && generatedLetter && (
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between">

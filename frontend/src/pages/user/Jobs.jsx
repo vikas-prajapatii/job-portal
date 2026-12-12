@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
 import JobCard from "@/components/user/jobs/JobCard"
 import JobFilters from "@/components/user/jobs/JobFilters"
+import AiGenerationLoader from "@/components/ui/AiGenerationLoader"
 import { fetchJobs } from "@/store/job/jobThunk"
 import { fetchMyApplications } from "@/store/application/applicationThunk"
 import { enhanceSearch } from "@/store/ai/aiThunk"
@@ -255,6 +256,20 @@ export default function Jobs() {
                 )}
               </Button>
             </div>
+            {isEnhancingSearch && (
+              <AiGenerationLoader
+                variant="search"
+                theme="blue"
+                title="AI is understanding your job search"
+                stepIntervalMs={650}
+                steps={[
+                  "Parsing natural language query…",
+                  "Extracting role keywords & skills…",
+                  "Detecting work mode, salary & seniority…",
+                  "Applying smart filters to live jobs…",
+                ]}
+              />
+            )}
           </div>
         </div>
       </div>
@@ -383,11 +398,11 @@ export default function Jobs() {
               </Card>
             )}
 
-            {jobsLoading && Array.from({ length: 5 }).map((_, i) => (
+            {(jobsLoading || isEnhancingSearch) && Array.from({ length: 5 }).map((_, i) => (
               <JobCardSkeleton key={i} />
             ))}
 
-            {!jobsLoading && !jobsError && filteredSorted.length === 0 && (
+            {!jobsLoading && !isEnhancingSearch && !jobsError && filteredSorted.length === 0 && (
               <Card className="border-slate-200">
                 <CardContent className="p-14 text-center">
                   <div className="h-16 w-16 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto mb-4">

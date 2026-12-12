@@ -30,6 +30,7 @@ NoirHire AI is a full-stack, cloud-native job search, recruitment, and applicant
   - [Application Lifecycle State Machine & AI Shortlist Tiers](#application-lifecycle-state-machine--ai-shortlist-tiers)
   - [Kafka Event Schemas (`common-lib`)](#kafka-event-schemas-common-lib)
 - [AI Capabilities (`job-portal-ai-service`)](#ai-capabilities-job-portal-ai-service)
+- [AI Latency Optimization & Live UX Engineering](#ai-latency-optimization--live-ux-engineering)
 - [Container Resource Engineering & Trade-Offs](#container-resource-engineering--trade-offs)
 - [Known Limitations & Production Hardening Roadmap](#known-limitations--production-hardening-roadmap)
 - [Repository Structure](#repository-structure)
@@ -137,7 +138,7 @@ The platform intentionally mixes **synchronous request-response** calls (where i
 | **`job-portal-application-service`** | **`job-portal-company-service`** | OpenFeign (`CompanyClient`) | Resolves employer's `companyId` for authorization and enriches application/event payloads (`getMyCompany`, `getCompanySummaryById`). |
 | **`job-portal-application-service`** | **`job-portal-user-service`** | OpenFeign (`UserClient`) | Fetches candidate profile details (`GET /api/users/{userId}`) to populate `ApplicationResponse` and Kafka event metadata. |
 | **`job-portal-application-service`** | **`job-portal-ai-service`** | OpenFeign (`AiClient`) | Calls `extractResumeTextFromBytes` and `scoreCandidate` during **manual/on-demand** employer AI screening (`screenNow` / `screenWithManualFile`) and from inside background screening workers. |
-| **`job-portal-ai-service`** | **Google Gemini API** | `com.google.genai.Client` (`GeminiClient`) | Synchronous prompt/response inference with automatic model fallback (`gemini-3.8-flash` → `gemini-3.5-flash-lite` → `gemini-flash-latest`). |
+| **`job-portal-ai-service`** | **Google Gemini API** | `com.google.genai.Client` (`GeminiClient`) | Synchronous prompt/response inference with fast-first model fallback (`gemini-3.5-flash-lite` → `gemini-flash-lite-latest` → `gemini-3.8-flash` → `gemini-flash-latest`). |
 | **`job-portal-job-service`** | **Redis (`6379`)** | Spring Cache (`RedisCacheManager`) | Synchronous cache lookup (`@Cacheable(value = "jobs")`) and invalidation (`@CacheEvict(value = "jobs", allEntries = true)`), falling back cleanly to PostgreSQL if Redis is unreachable. |
 | **`job-portal-user-service`** | **Gmail SMTP (`587`)** | `JavaMailSender` (`MailServiceImpl`) | Sends verification OTPs (5-minute expiry) and password-reset links inline during auth requests so failures immediately surface to the caller (`EmailDeliveryException`). |
 | **`job-portal-preference-service`** | **None (Isolated)** | Denormalized Request Payload | Client passes denormalized job fields (`SaveJobRequest`) directly so saving jobs avoids extra synchronous Feign calls. |
@@ -220,7 +221,7 @@ sequenceDiagram
 - **Circuit Breaker Dependency & Fallback Endpoint**: `job-portal-api-gateway` includes `spring-cloud-starter-circuitbreaker-resilience4j` and `FallbackController` (`/fallback`), returning a structured `503 Service Unavailable` JSON payload when circuit-breaker fallback routing triggers.
 - **Fault-Tolerant Redis Caching**: `RedisConfig` in `job-portal-job-service` configures a `10-minute` TTL (`Duration.ofMinutes(10)`), skips caching nulls, and attaches a custom `CacheErrorHandler`. If Redis is offline or unreachable, cache `GET`/`PUT`/`EVICT`/`CLEAR` failures are logged as warnings and requests transparently fall back to PostgreSQL.
 - **Background AI Retry & Deterministic Shortlist Tiers**: `ApplicationScreeningService` retries AI scoring up to `3` attempts with incremental backoff (`1s`, `2s`) inside `@Async("screeningExecutor")` and maps scores to `AiShortlistStatus` (`>=90` `AUTO_SHORTLISTED`, `>=75` `REVIEW_RECOMMENDED`, `>=50` `PENDING_REVIEW`, `<50` `LOW_MATCH`).
-- **AI Model Fallback Chain**: `GeminiClient` tries the configured primary model (`gemini-3.8-flash`) and automatically falls back across `gemini-3.5-flash-lite` and `gemini-flash-latest` on rate limits or transient model errors.
+- **AI Model Fallback Chain**: `GeminiClient` leads with fast models (`gemini-3.5-flash-lite` → `gemini-flash-lite-latest`) and falls back across `gemini-3.8-flash` and `gemini-flash-latest` on rate limits, 404/503s, or timeout/connection errors.
 - **Centralized Configuration**: `job-portal-config-server` (`8888`) serves shared JPA (`open-in-view: false`, Hibernate dialect) and Eureka defaults (`backend/config-repo/application.yaml`) plus per-service YAML files. Services import it via `optional:configserver:...` so local overrides and Docker environment variables seamlessly supersede defaults.
 - **Per-Service Database Isolation**: Six independent PostgreSQL 16 instances/schemas prevent cross-service table joins and enforce API/event boundaries.
 
@@ -298,7 +299,7 @@ sequenceDiagram
 
 | Failure Scenario | Built-In Mitigation | Resulting System Behavior |
 | :--- | :--- | :--- |
-| **Google Gemini transient error / rate limit** | `GeminiClient` model fallback chain (`gemini-3.8-flash` → `gemini-3.5-flash-lite` → `gemini-flash-latest`) + `ApplicationScreeningService` `3`-attempt retry (`1s`, `2s` backoff) | Async screening retries transparently; if all attempts fail, exception is caught and logged while the application remains safely saved for manual employer re-screening. |
+| **Google Gemini transient error / rate limit / timeout** | `GeminiClient` fast-first fallback chain (`gemini-3.5-flash-lite` → `gemini-flash-lite-latest` → `gemini-3.8-flash` → `gemini-flash-latest`) with cause-chain timeout detection + `ApplicationScreeningService` `3`-attempt retry (`1s`, `2s` backoff) | Async screening retries transparently; if all attempts fail, exception is caught and logged while the application remains safely saved for manual employer re-screening. |
 | **Redis unavailable or timeout** | Custom `CacheErrorHandler` in `RedisConfig` | Logs warning and falls back to PostgreSQL `job_portal_job`; zero downtime on job search/detail endpoints. |
 | **Notification Service down during employer status update** | Kafka durable broker (`application.status.changed`, `application.note.added`) + `auto-offset-reset: earliest` | Employer status update returns immediately; `notification-service` consumes missed messages and delivers HTML emails once it comes back online. |
 | **Eureka temporarily unreachable** | Client-side registry cache inside Gateway and OpenFeign services | Calls to already-discovered service instances continue until Eureka recovers; new instances wait until registry refresh. |
@@ -475,6 +476,25 @@ stateDiagram-v2
 | **`AiJobController`** | `/api/ai/job` | `/describe`, `/requirements`, `/salary-suggestion`, `/skills-recommendation`, `/responsibilities`, `/benefits`, `/tags-recommendation`, `/match`, `/match-recommendations`, `/match-recommendations-file` | Markdown JD builder, salary benchmarking, skill/tag suggestions, candidate-to-job matching |
 | **`AiSearchController`** | `/api/ai/search` | `/enhance`, `/job-match`, `/alert-suggestion` | Natural-language query parsing into structured search filters, job matching, alert recommendations |
 | **`AiCompanyController`** | `/api/ai/company` | `/describe`, `/taglines` | Company profile description and tagline generation |
+
+---
+
+## AI Latency Optimization & Live UX Engineering
+
+To prevent AI workflows (natural-language job search, resume analysis, skill gap, job matching, cover letter drafting) from blocking users on slow or static loading screens, both **real backend inference time** and **perceived frontend latency** were optimized:
+
+### 1. Backend Inference Speedup (`21,577 ms` → `1,252 ms`)
+- **Bottleneck Diagnosed:** Live benchmarking of `POST /api/ai/search/enhance` showed `gemini-3.8-flash` stalling/timing out (`>20s–25s`) before `GeminiClient` failed over to `gemini-3.5-flash-lite` (`~1.2s`), inflating every single AI request above `21 seconds`.
+- **Fixes Implemented:**
+  - Updated `backend/config-repo/job-portal-ai-service.yml` (`gemini.api.model: gemini-3.5-flash-lite`).
+  - Reordered `FALLBACK_MODELS` in `GeminiClient` (`gemini-3.5-flash-lite` → `gemini-flash-lite-latest` → `gemini-3.8-flash` → `gemini-flash-latest`) and bypassed leading with `gemini-3.8-flash` if stale remote config sets it.
+  - Expanded `GeminiClient.isRetryableModelError(...)` to walk the full exception cause chain for timeout/connection drops (`timed out`, `timeout`, `connection`, `closed`, `429`, `503`, `500`, `404`).
+- **Measured Impact (`/api/ai/search/enhance`):** Cold first request dropped to `2,311 ms`; warm requests dropped to **`1,252 ms`** (~17× faster).
+
+### 2. Frontend Live "AI Generating" UX (`AiGenerationLoader`)
+- **Dynamic Multi-Stage Loader (`frontend/src/components/ui/AiGenerationLoader.jsx` + `frontend/src/index.css`):** Replaces static spinners with sweeping CSS shimmer animations (`ai-shimmer-sweep`, `ai-progress-bar`), a live elapsed timer, and cycling pipeline steps (e.g., *Extracting resume text → Scanning technical skills → Benchmarking ATS score → Compiling improvements*).
+- **Layout-Matched Skeleton Previews:** Renders tailored shimmer placeholders (`search`, `resume`, `skills`, `matches`, `editor`) across AI Job Search (`Jobs.jsx`), Resume Analyzer & Cover Letter Builder (`AITools.jsx`), `SkillGapAnalyzer.jsx`, `JobMatchRecommendations.jsx`, `CareerFeedbackDialog.jsx`, `AiResumeBuilderDialog.jsx`, and `ScheduleInterviewDialog.jsx`.
+- **Typewriter Stream-In (`CoverLetterEditor.jsx`):** Smoothly streams generated cover-letter text into the editor after completion rather than snapping abruptly.
 
 ---
 

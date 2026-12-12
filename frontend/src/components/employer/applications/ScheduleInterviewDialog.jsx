@@ -16,6 +16,7 @@ import {
 import { scheduleInterview } from "@/store/application/applicationThunk"
 import { generateInterviewQuestions } from "@/store/ai/aiThunk"
 import { clearInterviewQuestions as clearQuestionsState } from "@/store/ai/aiSlice"
+import AiGenerationLoader from "@/components/ui/AiGenerationLoader"
 
 const INTERVIEW_TYPES = [
   "PHONE_SCREENING", "VIDEO_CALL", "IN_PERSON", "TECHNICAL", "HR", "PANEL",
@@ -160,8 +161,23 @@ export default function ScheduleInterviewDialog({ open, onClose, applicationId, 
                 </Button>
               </div>
 
+              {isGeneratingQuestions && (
+                <AiGenerationLoader
+                  variant="editor"
+                  theme="blue"
+                  title="Generating tailored interview questions"
+                  stepIntervalMs={750}
+                  steps={[
+                    "Reviewing job requirements & round type…",
+                    "Crafting technical & behavioral prompts…",
+                    "Tagging difficulty levels…",
+                    "Finalizing question list…",
+                  ]}
+                />
+              )}
+
               {/* Questions list */}
-              {interviewQuestions?.questions?.length > 0 && (
+              {!isGeneratingQuestions && interviewQuestions?.questions?.length > 0 && (
                 <>
                   <button
                     type="button"

@@ -1,4 +1,4 @@
-﻿import { useEffect } from "react"
+﻿import { useEffect, useRef } from "react"
 import { useDispatch, useSelector } from "react-redux"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -8,6 +8,7 @@ import { Sparkles, Copy, RotateCcw, Loader2 } from "lucide-react"
 import { toast } from "sonner"
 import { generateCoverLetter } from "@/store/ai/aiThunk"
 import { fetchResumeById } from "@/store/resume/resumeThunk"
+import AiGenerationLoader from "@/components/ui/AiGenerationLoader"
 
 export default function CoverLetterEditor({ coverLetter, setCoverLetter, selectedResumeId }) {
   const dispatch = useDispatch()
@@ -16,6 +17,11 @@ export default function CoverLetterEditor({ coverLetter, setCoverLetter, selecte
   const user          = useSelector(s => s.auth.user)
   const resumes       = useSelector(s => s.resume.resumes)
   const currentResume = useSelector(s => s.resume.currentResume)
+  const streamTimerRef = useRef(null)
+
+  useEffect(() => () => {
+    if (streamTimerRef.current) clearInterval(streamTimerRef.current)
+  }, [])
 
   // Fetch full resume if it's not already in the list
   useEffect(() => {
@@ -54,7 +60,19 @@ export default function CoverLetterEditor({ coverLetter, setCoverLetter, selecte
 
     try {
       const result = await dispatch(generateCoverLetter(payload)).unwrap()
-      setCoverLetter(result.content)
+      const fullText = result.content || ""
+      if (streamTimerRef.current) clearInterval(streamTimerRef.current)
+      let cursor = 0
+      const step = Math.max(12, Math.ceil(fullText.length / 28))
+      setCoverLetter("")
+      streamTimerRef.current = setInterval(() => {
+        cursor = Math.min(fullText.length, cursor + step)
+        setCoverLetter(fullText.slice(0, cursor))
+        if (cursor >= fullText.length) {
+          clearInterval(streamTimerRef.current)
+          streamTimerRef.current = null
+        }
+      }, 20)
       toast.success("Cover letter generated!")
     } catch (err) {
       toast.error(err || "Failed to generate cover letter")
@@ -125,6 +143,21 @@ export default function CoverLetterEditor({ coverLetter, setCoverLetter, selecte
       </Card>
 
       {/* Editor */}
+      {isGeneratingCoverLetter && (
+        <AiGenerationLoader
+          variant="editor"
+          theme="blue"
+          title="AI is writing your personalized cover letter"
+          stepIntervalMs={850}
+          steps={[
+            "Reading job description & requirements…",
+            "Matching your skills & work history…",
+            "Drafting tailored paragraphs…",
+            "Refining tone & impact…",
+          ]}
+        />
+      )}
+
       <Card>
         <CardContent className="p-6">
           <div className="space-y-4">

@@ -18,6 +18,7 @@ import { fetchJobs } from "@/store/job/jobThunk"
 import { analyzeSkillsGap, analyzeSkillsGapFromFile } from "@/store/ai/aiThunk"
 import { clearSkillsGap } from "@/store/ai/aiSlice"
 import { fetchUploadedResumeAsFile, serializeResume } from "@/utils/serializeResume"
+import AiGenerationLoader from "@/components/ui/AiGenerationLoader"
 
 const MAX_BYTES = 10 * 1024 * 1024
 const ALLOWED_EXT = /\.(pdf|doc|docx|txt)$/i
@@ -466,6 +467,21 @@ export default function SkillGapAnalyzer() {
         </Button>
       </div>
 
+      {isBusy && (
+        <AiGenerationLoader
+          variant="skills"
+          theme="emerald"
+          title={isPreparing ? "Extracting skills from your resume" : "AI is mapping your skill gap"}
+          stepIntervalMs={950}
+          steps={[
+            "Reading candidate skills & experience…",
+            "Comparing against target role requirements…",
+            "Identifying high-priority missing skills…",
+            "Building learning roadmap & project ideas…",
+          ]}
+        />
+      )}
+
       {/* Error */}
       {aiError && !isBusy && !result && (
         <Card className="border-red-200 bg-red-50">
@@ -477,8 +493,8 @@ export default function SkillGapAnalyzer() {
       )}
 
       {/* Results Dashboard */}
-      {result && (
-        <div className="space-y-6">
+      {!isBusy && result && (
+        <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
           {/* Executive Readiness Score */}
           <Card>
             <CardContent className="p-6">

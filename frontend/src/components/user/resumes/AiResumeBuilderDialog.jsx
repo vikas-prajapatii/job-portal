@@ -21,6 +21,7 @@ import {
   addCertification, addLanguage,
 } from "@/store/resume/resumeThunk"
 import { TEMPLATES } from "./ResumeTemplates"
+import AiGenerationLoader from "@/components/ui/AiGenerationLoader"
 
 const RESUME_TYPES = [
   { value: "ATS_CORPORATE",       label: "ATS Corporate",    desc: "Clean keyword-rich format for top MNCs" },
@@ -472,10 +473,19 @@ export default function AiResumeBuilderDialog({ open, onClose }) {
           </div>
 
           {savingStep && (
-            <div className="flex items-center gap-2.5 p-3 rounded-lg bg-indigo-500/10 border border-indigo-500/30 text-sm text-indigo-300">
-              <Loader2 className="h-4 w-4 animate-spin shrink-0" />
-              <span>{savingStep}</span>
-            </div>
+            <AiGenerationLoader
+              variant="editor"
+              theme="indigo"
+              title="Building your complete ATS resume"
+              subtitle={savingStep}
+              stepIntervalMs={1100}
+              steps={[
+                "Structuring profile & summary…",
+                "Expanding impact bullet points…",
+                "Organizing skills & projects…",
+                "Saving sections into your resume…",
+              ]}
+            />
           )}
 
           <DialogFooter className="gap-2">

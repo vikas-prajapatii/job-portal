@@ -13,6 +13,7 @@ import {
 import { getCareerFeedback } from "@/store/ai/aiThunk"
 import { clearCareerFeedback } from "@/store/ai/aiSlice"
 import { resolveResumeText } from "@/utils/serializeResume"
+import AiGenerationLoader from "@/components/ui/AiGenerationLoader"
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -93,9 +94,19 @@ export default function CareerFeedbackDialog({ open, onClose, resume }) {
 
         {/* Loading */}
         {isBusy && (
-          <div className="flex flex-col items-center justify-center py-20 gap-3 text-slate-500">
-            <Loader2 className="h-8 w-8 animate-spin text-brand" />
-            <p className="text-sm">Analyzing your resume…</p>
+          <div className="p-6">
+            <AiGenerationLoader
+              variant="resume"
+              theme="blue"
+              title={extracting ? "Reading your resume content" : "AI is generating career feedback"}
+              stepIntervalMs={900}
+              steps={[
+                "Extracting profile & experience history…",
+                "Checking shortlisting bottlenecks…",
+                "Benchmarking profile strength score…",
+                "Curating target job recommendations…",
+              ]}
+            />
           </div>
         )}
 

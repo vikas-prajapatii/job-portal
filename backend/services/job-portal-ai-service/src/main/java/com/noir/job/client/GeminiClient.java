@@ -21,8 +21,9 @@ import java.util.List;
 public class GeminiClient {
 
     private static final List<String> FALLBACK_MODELS = List.of(
-            "gemini-3.8-flash",
             "gemini-3.5-flash-lite",
+            "gemini-flash-lite-latest",
+            "gemini-3.8-flash",
             "gemini-flash-latest"
     );
 
@@ -94,8 +95,10 @@ public class GeminiClient {
 
     private List<String> buildModelCandidates() {
         List<String> candidates = new ArrayList<>();
-        if (props.getModel() != null && !props.getModel().isBlank()) {
-            candidates.add(props.getModel().trim());
+        String configured = props.getModel() != null ? props.getModel().trim() : "";
+        // Avoid leading with gemini-3.8-flash if remote Config Server hasn't refreshed yet (it frequently stalls >20s).
+        if (!configured.isBlank() && !"gemini-3.8-flash".equals(configured)) {
+            candidates.add(configured);
         }
         for (String fallback : FALLBACK_MODELS) {
             if (!candidates.contains(fallback)) {
@@ -106,11 +109,21 @@ public class GeminiClient {
     }
 
     private boolean isRetryableModelError(Exception e) {
-        String msg = e.getMessage();
-        if (msg == null) return false;
-        return msg.contains("429") || msg.contains("503") || msg.contains("404")
-                || msg.contains("Too Many Requests") || msg.contains("Quota exceeded")
-                || msg.contains("Service Unavailable");
+        Throwable cur = e;
+        while (cur != null) {
+            String msg = cur.getMessage();
+            if (msg != null) {
+                String lower = msg.toLowerCase();
+                if (lower.contains("429") || lower.contains("503") || lower.contains("500") || lower.contains("404")
+                        || lower.contains("too many requests") || lower.contains("quota exceeded")
+                        || lower.contains("service unavailable") || lower.contains("timed out")
+                        || lower.contains("timeout") || lower.contains("connection") || lower.contains("closed")) {
+                    return true;
+                }
+            }
+            cur = cur.getCause();
+        }
+        return false;
     }
 
     private String cleanJsonResponse(String raw) {
