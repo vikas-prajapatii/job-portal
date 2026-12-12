@@ -41,6 +41,7 @@ NoirHire AI is a full-stack, cloud-native job search, recruitment, and applicant
 - [Cloud Deployment Guide (AWS EC2 + Caddy HTTPS + Vercel)](#cloud-deployment-guide-aws-ec2--caddy-https--vercel)
   - [Step-by-Step Deployment](#step-by-step-deployment)
   - [Deployment Issues Faced & Solutions](#deployment-issues-faced--solutions)
+  - [Jobs Feed Latency Optimization (Problem, Why & How)](#jobs-feed-latency-optimization-problem-why--how)
 - [API Testing](#api-testing)
 
 ---
@@ -723,6 +724,33 @@ In production, the React + Vite frontend is hosted on **Vercel** (HTTPS) and com
 | **Google OAuth `401 invalid_client` & redirect mismatch** | Stale/invalid OAuth credentials and `SecurityConfig` port-rewriting logic (`:9000` → `:5000`) interfered with cloud callbacks. | Provisioned a fresh OAuth client, updated `SecurityConfig.oauth2RedirectUriNormalizer` to honor explicit `GOOGLE_REDIRECT_URI`, and matched it in Google Cloud Console + `docker/.env`. |
 | **Vercel blocked saving `VITE_API_BASE_URL` (`Remove the public framework prefix...`)** | `VITE_*` variables are bundled into public browser code, so Vercel rejects saving them under the **Secret** variable type. | Changed variable type from **Secret** to **Config**, saved, and triggered a manual **Redeploy** so Vite rebuilt with the new base URL. |
 | **Gmail App Password spacing & dynamic EC2 IP caveat** | Copied Gmail App Passwords contain spaces (`xxxx xxxx xxxx xxxx`) that can break `.env` parsing; also stopping/starting EC2 without an Elastic IP changes its public IPv4 address. | Stripped spaces from `MAIL_PASSWORD` in `docker/.env`; recommended attaching an **Elastic IP** before stop/start cycles (or updating the `sslip.io` domain, OAuth URI, and Vercel env var if the IP changes). |
+
+---
+
+### Jobs Feed Latency Optimization (Problem, Why & How)
+
+#### The Problem We Faced
+After seeding 175 `OPEN` jobs on EC2, navigating to `/jobs` right after login or account creation left the screen stuck on loading skeletons for several seconds.
+
+#### Why Fixing It Was Necessary
+- Without deduplication or batching, `GET /api/jobs` scaled linearly (`O(N)`) with job count in both cross-service HTTP calls (`job-service` → `company-service`) and database round-trips (`category`, `skills`, `tags`).
+- Because Redis was missing from the production Compose stack, `@Cacheable("jobs")` failed on every request instead of serving cached feeds in milliseconds.
+- On the client side, redundant auth bootstrapping and an unconditional initial debounce added extra delay before `/api/jobs` was even requested.
+
+#### How We Solved It (4 Optimizations)
+
+| Layer | Problem / Bottleneck | Solution Implemented |
+| :--- | :--- | :--- |
+| **1. Cross-Service Feign Calls** | `JobServiceImpl` called `companyClient.getCompanySummaryById(job.getCompanyId())` inside a per-job stream (`175` jobs = `175` sequential HTTP calls to `company-service`). | Added `convertToResponseList(List<Job>)` in [JobServiceImpl.java](backend/services/job-portal-job-service/src/main/java/com/noir/job/service/impl/JobServiceImpl.java) to deduplicate unique `companyId`s (`Set<Long>`), fetch each distinct company summary once per request (`fetchCompanySummarySafely` with `FeignException` fallback), and apply it across `getJobs`, `getJobsByCompany`, `getJobsByEmployer`, `getJobsByCategory`, and `getAllJobsAdmin`. |
+| **2. Hibernate N+1 Queries** | `Job` lazily loads `category`, `skills`, and `tags`, causing hundreds of individual `SELECT` queries when mapping `175` jobs in `JobMapper.toResponse`. | Set `spring.jpa.properties.hibernate.default_batch_fetch_size: 100` in [job-portal-job-service.yaml](backend/config-repo/job-portal-job-service.yaml) and [application.yaml](backend/services/job-portal-job-service/src/main/resources/application.yaml) so Hibernate fetches lazy associations in batched `IN (...)` queries. |
+| **3. Missing Production Redis Cache** | `@Cacheable(value = "jobs")` was enabled in `JobPortalJobServiceApplication`, but [docker-compose.yml](docker/docker-compose.yml) had no `redis` service—causing `job-service` to hit unreachable `localhost:6379` on every `GET`/`PUT` and skip caching completely. | Added `redis:7-alpine` (`job-portal-redis`) with healthchecks to [docker-compose.yml](docker/docker-compose.yml), wired `SPRING_REDIS_HOST=redis` and `SPRING_REDIS_PORT=6379` into `job-service`, and set `spring.data.redis.timeout: 500ms` so local runs without Redis fail fast. |
+| **4. Frontend Initial Fetch & Revisit Lag** | [App.jsx](frontend/src/App.jsx) dispatched a duplicate `fetchCurrentUser()` alongside `AppBootstrap`, and [Jobs.jsx](frontend/src/pages/user/Jobs.jsx) waited `400ms` on initial mount before fetching `/api/jobs` while blanking cached jobs to skeletons on revisit. | Removed the duplicate `fetchCurrentUser()` call in `App.jsx`, fired initial/cleared `/api/jobs` fetches at `0ms` in `Jobs.jsx` (keeping a `300ms` debounce only while typing), and kept cached jobs visible when `jobs.length > 0` during background refreshes. |
+
+To deploy the backend optimization to EC2, rebuild and push `job-service` via Jib and restart with Redis:
+```bash
+cd ~/job-portal && git pull origin main
+cd docker && docker compose pull job-service && docker compose up -d redis job-service
+```
 
 ---
 
