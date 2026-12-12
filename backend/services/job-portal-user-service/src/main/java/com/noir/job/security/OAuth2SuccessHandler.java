@@ -11,6 +11,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -27,7 +28,8 @@ import java.nio.charset.StandardCharsets;
 @RequiredArgsConstructor
 public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler {
 
-    private static final String FRONTEND_BASE_URL = "http://localhost:5173";
+    @Value("${FRONTEND_BASE_URL:http://localhost:5173}")
+    private String frontendBaseUrl;
 
     private final OAuth2Service oauth2Service;
     private final JwtProvider jwtProvider;
@@ -51,7 +53,7 @@ public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler 
                     "Your account is suspended or inactive. Please contact support.",
                     StandardCharsets.UTF_8
             );
-            response.sendRedirect(FRONTEND_BASE_URL + "/login?error=" + msg);
+            response.sendRedirect(baseFrontendUrl() + "/login?error=" + msg);
             return;
         }
 
@@ -63,7 +65,7 @@ public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler 
                 // Allow redirect to OTP page even if mail rate-limited
             }
             String encodedEmail = URLEncoder.encode(user.getEmail(), StandardCharsets.UTF_8);
-            response.sendRedirect(FRONTEND_BASE_URL + "/verify-otp?email=" + encodedEmail);
+            response.sendRedirect(baseFrontendUrl() + "/verify-otp?email=" + encodedEmail);
             return;
         }
 
@@ -83,8 +85,14 @@ public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler 
         String refreshToken = jwtProvider.generateRefreshToken(authToken, user.getId());
 
         response.sendRedirect(
-                FRONTEND_BASE_URL + "/login?token=" + accessToken + "&refreshToken=" + refreshToken
+                baseFrontendUrl() + "/login?token=" + accessToken + "&refreshToken=" + refreshToken
         );
+    }
+
+    private String baseFrontendUrl() {
+        return frontendBaseUrl.endsWith("/")
+                ? frontendBaseUrl.substring(0, frontendBaseUrl.length() - 1)
+                : frontendBaseUrl;
     }
 
     private Role resolveRequestedRole(HttpServletRequest request, HttpServletResponse response) {
