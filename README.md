@@ -38,6 +38,9 @@ NoirHire AI is a full-stack, cloud-native job search, recruitment, and applicant
 - [Running the Platform](#running-the-platform)
   - [Option 1: Full Docker Compose Stack](#option-1-full-docker-compose-stack)
   - [Option 2: Local Development (Hybrid Docker Infra + Maven + Vite)](#option-2-local-development-hybrid-docker-infra--maven--vite)
+- [Cloud Deployment Guide (AWS EC2 + Caddy HTTPS + Vercel)](#cloud-deployment-guide-aws-ec2--caddy-https--vercel)
+  - [Step-by-Step Deployment](#step-by-step-deployment)
+  - [Deployment Issues Faced & Solutions](#deployment-issues-faced--solutions)
 - [API Testing](#api-testing)
 
 ---
@@ -621,6 +624,105 @@ Runs all 6 PostgreSQL 16 databases, Zookeeper, Kafka, Eureka, Config Server, API
    # Set VITE_API_BASE_URL=http://localhost:5000 in frontend/.env
    npm run dev
    ```
+
+---
+
+## Cloud Deployment Guide (AWS EC2 + Caddy HTTPS + Vercel)
+
+In production, the React + Vite frontend is hosted on **Vercel** (HTTPS) and communicates with the **AWS EC2** backend through a **Caddy HTTPS reverse proxy** (`80`/`443` → `localhost:9000` API Gateway).
+
+### Step-by-Step Deployment
+
+1. **Build & Push All 11 Backend Images to Docker Hub (Jib):**
+   From `backend/`, build and push the cloud infrastructure and business microservices (no local Docker daemon required for Jib):
+   ```bash
+   ./mvnw -pl cloud/job-portal-service-registry,cloud/job-portal-config-server,cloud/job-portal-api-gateway,services/job-portal-user-service,services/job-portal-company-service,services/job-portal-job-service,services/job-portal-application-service,services/job-portal-notification-service,services/job-portal-preference-service,services/job-portal-resume-service,services/job-portal-ai-service -am compile jib:build -DskipTests
+   ```
+
+2. **Launch an AWS EC2 Instance (`Ubuntu 24.04 LTS`):**
+   - **Instance Type:** `t3.large` (8 GiB RAM) or `t3.xlarge` (16 GiB RAM) to run all 19 containers (`6` PostgreSQL 16 instances, ZooKeeper, Kafka, Eureka, Config Server, Gateway, and `8` microservices). Avoid `t2.micro`/`t3.micro` (1 GiB RAM).
+   - **Storage:** Set root EBS volume to **`30 GiB gp3`** (default `8 GiB` fills up quickly across images, database volumes, and swap).
+   - **File Systems:** Leave as **None**.
+   - **Security Group Inbound Rules:**
+     - `SSH (22)` from `Anywhere-IPv4 (0.0.0.0/0)` during setup (or `My IP` IPv4 if using local SSH)
+     - `HTTP (80)` from `0.0.0.0/0` (ACME TLS challenge & HTTP redirect)
+     - `HTTPS (443)` from `0.0.0.0/0` (Caddy TLS endpoint for Vercel)
+     - `Custom TCP (9000)` from `0.0.0.0/0` *(optional for direct Gateway debugging; can be removed after HTTPS is verified)*
+
+3. **Add Swap, Install Docker & Clone the Repository on EC2:**
+   Connect via **EC2 Instance Connect** (or `ssh -i <key>.pem ubuntu@<EC2_PUBLIC_IP>`) and run:
+   ```bash
+   # 1. Create a 4 GB swap file as an OOM safety net
+   sudo fallocate -l 4G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+   echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+
+   # 2. Install Git, Docker, and Docker Compose plugin
+   sudo apt update && sudo apt install -y ca-certificates curl git
+   curl -fsSL https://get.docker.com | sudo sh
+   sudo usermod -aG docker $USER
+   newgrp docker
+
+   # 3. Verify Compose and clone repository
+   docker compose version
+   git clone https://github.com/vikas-prajapatii/job-portal.git
+   cd job-portal/docker
+   ```
+
+4. **Create `docker/.env` on EC2 (Never Commit Secrets):**
+   Using `<EC2-IP-DASHED>.sslip.io` (for example, `203-0-113-10.sslip.io` for IP `203.0.113.10`) provides a free DNS name mapped to your EC2 IP so Caddy can issue a trusted TLS certificate without buying a domain:
+   ```env
+   DB_PASSWORD=<your-strong-postgres-password>
+   GEMINI_API_KEY=<your-gemini-api-key>
+   GOOGLE_CLIENT_ID=<your-google-oauth-client-id>
+   GOOGLE_CLIENT_SECRET=<your-google-oauth-client-secret>
+   MAIL_USERNAME=<your-gmail-address>
+   MAIL_PASSWORD=<your-16-char-gmail-app-password-without-spaces>
+
+   CORS_ALLOWED_ORIGINS=https://<your-vercel-domain>.vercel.app,http://localhost:5173
+   FRONTEND_BASE_URL=https://<your-vercel-domain>.vercel.app
+   GOOGLE_REDIRECT_URI=https://<EC2-IP-DASHED>.sslip.io/login/oauth2/code/google
+   ```
+
+5. **Start the Microservices Stack & Caddy HTTPS Reverse Proxy:**
+   ```bash
+   docker compose pull
+   docker compose up -d
+
+   docker run -d --name caddy --restart unless-stopped --network host \
+     -v caddy_data:/data -v caddy_config:/config \
+     caddy:alpine caddy reverse-proxy --from <EC2-IP-DASHED>.sslip.io --to localhost:9000
+   ```
+   Wait ~60–90 seconds for Eureka, Config Server, and API Gateway to finish booting, then verify:
+   ```bash
+   docker compose ps
+   docker logs job-portal-gateway --tail 30
+   curl -i https://<EC2-IP-DASHED>.sslip.io/api/jobs
+   ```
+
+6. **Register Cloud Callback in Google Cloud Console:**
+   Open **Google Cloud Console → Google Auth Platform → Clients → Your OAuth Client** and add the exact redirect URI under **Authorised redirect URIs**:
+   ```text
+   https://<EC2-IP-DASHED>.sslip.io/login/oauth2/code/google
+   ```
+
+7. **Configure & Redeploy Frontend on Vercel:**
+   - Ensure [frontend/vercel.json](frontend/vercel.json) is committed so non-root SPA routes rewrite to `/index.html`.
+   - In **Vercel Dashboard → Project Settings → Environment Variables**, add `VITE_API_BASE_URL` = `https://<EC2-IP-DASHED>.sslip.io` with **Type set to `Config`**.
+   - Go to **Deployments → Redeploy** so Vite bakes the production HTTPS API URL into the bundle.
+
+---
+
+### Deployment Issues Faced & Solutions
+
+| Issue Faced | Root Cause | Resolution |
+| :--- | :--- | :--- |
+| **Vercel login failed (`Access other apps and services` / Mixed Content)** | Browser blocked an `https://` Vercel frontend calling plain `http://` / `localhost` backend URLs, and CORS + OAuth redirect URLs were hardcoded for localhost. | Parameterized `CORS_ALLOWED_ORIGINS`, `FRONTEND_BASE_URL`, and `GOOGLE_REDIRECT_URI` across `CorsConfig`, `OAuth2SuccessHandler`, `SecurityConfig`, and `docker/docker-compose.yml`, and fronted port `9000` with **Caddy HTTPS** via `sslip.io`. |
+| **EC2 Security Group error: `You may not specify an IPv4 CIDR for an existing IPv6 CIDR rule`** | Choosing `My IP` on a dual-stack ISP created an IPv6 SSH rule (`.../32`), blocking AWS browser **EC2 Instance Connect**, and AWS rejects switching an existing IPv6 rule in-place to IPv4. | Deleted the IPv6 SSH rule and created a new IPv4 `SSH (22)` rule (`0.0.0.0/0` during setup, later restricted to `My IP`), plus HTTP (`80`) and HTTPS (`443`). |
+| **`docker compose pull` failed: `pull access denied for vikasprajapatii/job-portal-notification-service`** | `job-portal-notification-service`, `job-portal-service-registry`, and `job-portal-config-server` had not been pushed to Docker Hub yet (`404`), aborting the parallel pull. | Built and pushed all 3 missing images via Maven Jib (`compile jib:build -DskipTests`), verified all 11 Docker Hub repositories were public, then re-ran `docker compose pull`. |
+| **Caddy logged `502` / `read: connection reset by peer` to `127.0.0.1:9000`** | Docker binds host port `9000` immediately at container start, before the JVM/Netty inside `job-portal-gateway` finishes initializing via Config Server & Eureka (~60–90s). | Waited ~1 minute for `gateway` startup to complete and verified HTTP responses via `docker logs job-portal-gateway` and `curl -i https://<EC2-IP-DASHED>.sslip.io/api/jobs`. |
+| **Google OAuth `401 invalid_client` & redirect mismatch** | Stale/invalid OAuth credentials and `SecurityConfig` port-rewriting logic (`:9000` → `:5000`) interfered with cloud callbacks. | Provisioned a fresh OAuth client, updated `SecurityConfig.oauth2RedirectUriNormalizer` to honor explicit `GOOGLE_REDIRECT_URI`, and matched it in Google Cloud Console + `docker/.env`. |
+| **Vercel blocked saving `VITE_API_BASE_URL` (`Remove the public framework prefix...`)** | `VITE_*` variables are bundled into public browser code, so Vercel rejects saving them under the **Secret** variable type. | Changed variable type from **Secret** to **Config**, saved, and triggered a manual **Redeploy** so Vite rebuilt with the new base URL. |
+| **Gmail App Password spacing & dynamic EC2 IP caveat** | Copied Gmail App Passwords contain spaces (`xxxx xxxx xxxx xxxx`) that can break `.env` parsing; also stopping/starting EC2 without an Elastic IP changes its public IPv4 address. | Stripped spaces from `MAIL_PASSWORD` in `docker/.env`; recommended attaching an **Elastic IP** before stop/start cycles (or updating the `sslip.io` domain, OAuth URI, and Vercel env var if the IP changes). |
 
 ---
 
