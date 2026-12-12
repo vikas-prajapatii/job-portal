@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom"
+import { Link, useNavigate } from "react-router-dom"
 import { useDispatch, useSelector } from "react-redux"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -53,6 +53,7 @@ const STATUS_COLORS = {
 
 export default function JobCard({ job }) {
   const dispatch = useDispatch()
+  const navigate = useNavigate()
   const { savedJobMap, isActionLoading } = useSelector((s) => s.savedJob)
   const myApplications = useSelector((s) => s.application.myApplications)
   const isSaved = !!savedJobMap[job.id]
@@ -63,6 +64,7 @@ export default function JobCard({ job }) {
 
   const handleSaveToggle = async (e) => {
     e.preventDefault()
+    e.stopPropagation()
     if (isSaved) {
       const result = await dispatch(unsaveJob(savedJobId))
       if (!result.error) toast.success("Job removed from saved list")
@@ -222,7 +224,10 @@ export default function JobCard({ job }) {
                     size="sm"
                     variant="outline"
                     disabled
-                    onClick={(e) => e.preventDefault()}
+                    onClick={(e) => {
+                      e.preventDefault()
+                      e.stopPropagation()
+                    }}
                     className="text-xs h-7 text-green-600 border-green-200 bg-green-50 hover:bg-green-50"
                   >
                     <CheckCircle2 className="h-3 w-3 mr-1" />
@@ -231,7 +236,11 @@ export default function JobCard({ job }) {
                 ) : (
                   <Button
                     size="sm"
-                    onClick={(e) => e.preventDefault()}
+                    onClick={(e) => {
+                      e.preventDefault()
+                      e.stopPropagation()
+                      navigate(`/apply/${job.id}`)
+                    }}
                     className="text-xs h-7 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
                   >
                     Quick Apply
