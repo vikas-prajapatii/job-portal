@@ -1,5 +1,5 @@
-﻿import { useEffect, useState } from "react"
-import { useParams, useNavigate } from "react-router-dom"
+﻿import { useEffect, useRef, useState } from "react"
+import { Link, useParams, useNavigate } from "react-router-dom"
 import { useDispatch, useSelector } from "react-redux"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -12,9 +12,10 @@ import {
 import {
   MapPin, DollarSign, Clock, Briefcase, Users, Building2,
   Share2, Bookmark, ArrowLeft, CheckCircle2, Sparkles, FileText,
-  Eye, AlertCircle, Loader2, TrendingUp, BookOpen, MinusCircle,
+  Eye, AlertCircle, Loader2, TrendingUp, BookOpen, MinusCircle, Upload, X,
 } from "lucide-react"
 import AIMatchBadge from "@/components/user/jobs/AIMatchBadge"
+import AiGenerationLoader from "@/components/ui/AiGenerationLoader"
 import { fetchJobById } from "@/store/job/jobThunk"
 import { saveJob, unsaveJob } from "@/store/savedJob/savedJobThunk"
 import { analyzeSkillsGap, analyzeSkillsGapFromFile } from "@/store/ai/aiThunk"
@@ -75,7 +76,21 @@ const READINESS_COLOR = {
   "NEEDS DEVELOPMENT": "text-red-700 bg-red-100",
 }
 
-function SkillsGapCard({ resumes, selectedResumeId, setSelectedResumeId, skillsGap, isAnalyzing, onAnalyze, onClear }) {
+const MAX_RESUME_BYTES = 10 * 1024 * 1024
+const ALLOWED_RESUME_EXT = /\.(pdf|doc|docx|txt)$/i
+
+function SkillsGapCard({
+  resumes,
+  selectedResumeId,
+  setSelectedResumeId,
+  selectedFile,
+  setSelectedFile,
+  skillsGap,
+  isAnalyzing,
+  onAnalyze,
+  onClear,
+}) {
+  const fileInputRef = useRef(null)
   const hasResults = !!skillsGap
   const readinessKey = skillsGap?.overallReadiness?.toUpperCase()
   const readinessClass = READINESS_COLOR[readinessKey] ?? "text-slate-700 bg-slate-100"
@@ -84,7 +99,23 @@ function SkillsGapCard({ resumes, selectedResumeId, setSelectedResumeId, skillsG
   const resumeSkills = selectedResume?.skills?.map(s => s.skillName).filter(Boolean) ?? []
   const hasUploadedFile = !!(selectedResume?.uploadedFileUrl || selectedResume?.uploadedFileName)
   const resumeContent = !hasUploadedFile && selectedResume ? serializeResume(selectedResume) : ""
-  const canAnalyze = !!selectedResumeId && (hasUploadedFile || resumeSkills.length > 0 || Boolean(resumeContent))
+  const canAnalyze = !!selectedFile || (!!selectedResumeId && (hasUploadedFile || resumeSkills.length > 0 || Boolean(resumeContent)))
+
+  const handleFileChange = (e) => {
+    const chosen = e.target.files?.[0]
+    e.target.value = ""
+    if (!chosen) return
+    if (!ALLOWED_RESUME_EXT.test(chosen.name)) {
+      toast.error("Only PDF, DOC, DOCX, and TXT files are supported")
+      return
+    }
+    if (chosen.size > MAX_RESUME_BYTES) {
+      toast.error("Resume file must not exceed 10 MB")
+      return
+    }
+    setSelectedFile(chosen)
+    setSelectedResumeId("")
+  }
 
   return (
     <Card className="border-blue-200 bg-linear-to-br from-blue-50 to-indigo-50">
@@ -97,20 +128,31 @@ function SkillsGapCard({ resumes, selectedResumeId, setSelectedResumeId, skillsG
           <div className="flex-1">
             <h3 className="font-semibold text-slate-900 mb-1">AI Skills Gap Analysis</h3>
             <p className="text-sm text-slate-600">
-              Select a resume to analyze how your skills match this role's requirements.
+              Select a saved resume or upload a PDF/DOCX file to analyze how your skills match this role's requirements.
             </p>
           </div>
         </div>
 
-        {/* Resume selector + Analyze button */}
+        {/* Resume selector + Upload File + Analyze button */}
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".pdf,.doc,.docx,.txt,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+          className="hidden"
+          onChange={handleFileChange}
+        />
+
         <div className="flex flex-col sm:flex-row gap-2">
           <Select
             value={selectedResumeId}
-            onValueChange={setSelectedResumeId}
+            onValueChange={(val) => {
+              setSelectedResumeId(val)
+              setSelectedFile(null)
+            }}
             disabled={resumes.length === 0}
           >
             <SelectTrigger className="bg-white border-blue-200 text-sm flex-1">
-              <SelectValue placeholder={resumes.length === 0 ? "No resumes found" : "Select a resume..."} />
+              <SelectValue placeholder={resumes.length === 0 ? "No saved resumes — upload below" : "Select a saved resume..."} />
             </SelectTrigger>
             <SelectContent>
               {resumes.map(r => (
@@ -124,6 +166,18 @@ function SkillsGapCard({ resumes, selectedResumeId, setSelectedResumeId, skillsG
               ))}
             </SelectContent>
           </Select>
+
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={isAnalyzing}
+            className="w-full sm:w-auto shrink-0 bg-white border-blue-200"
+          >
+            <Upload className="h-4 w-4 mr-2" />
+            {selectedFile ? "Change File" : "Upload Resume"}
+          </Button>
+
           <Button
             onClick={onAnalyze}
             disabled={isAnalyzing || !canAnalyze}
@@ -134,6 +188,39 @@ function SkillsGapCard({ resumes, selectedResumeId, setSelectedResumeId, skillsG
               : <><Sparkles className="h-4 w-4 mr-2" />Analyze</>}
           </Button>
         </div>
+
+        {/* Selected local file pill */}
+        {selectedFile && !isAnalyzing && (
+          <div className="flex items-center justify-between gap-2 bg-white/80 rounded-lg px-3 py-2 border border-blue-200">
+            <div className="flex items-center gap-2 min-w-0">
+              <FileText className="h-4 w-4 text-brand shrink-0" />
+              <span className="text-xs font-medium text-slate-800 truncate">{selectedFile.name}</span>
+              <span className="text-[11px] text-slate-500 shrink-0">
+                ({(selectedFile.size / 1024).toFixed(0)} KB)
+              </span>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-6 w-6 shrink-0"
+              onClick={() => setSelectedFile(null)}
+              aria-label="Remove selected file"
+            >
+              <X className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        )}
+
+        {/* Helpful CTA when user has no saved resumes */}
+        {resumes.length === 0 && !selectedFile && !hasResults && !isAnalyzing && (
+          <p className="text-xs text-slate-600">
+            Don&apos;t have a saved resume yet? Click <strong>Upload Resume</strong> above to analyze a PDF/DOCX right away, or{" "}
+            <Link to="/resumes" className="font-semibold text-brand hover:underline">
+              create a resume in My Resumes →
+            </Link>
+          </p>
+        )}
 
         {/* Skills preview from selected resume */}
         {selectedResumeId && resumeSkills.length > 0 && !hasResults && !isAnalyzing && (
@@ -158,16 +245,24 @@ function SkillsGapCard({ resumes, selectedResumeId, setSelectedResumeId, skillsG
 
         {selectedResumeId && !canAnalyze && !isAnalyzing && (
           <p className="text-xs text-amber-700 bg-amber-50 rounded-lg p-3 border border-amber-200">
-            This resume has no skills or content yet. Add skills to your resume first.
+            This resume has no skills or content yet. Add skills to your resume first or upload a file above.
           </p>
         )}
 
         {/* Analyzing state */}
         {isAnalyzing && (
-          <div className="flex items-center gap-2 text-sm text-blue-700 py-2">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            Analyzing your skills against job requirements...
-          </div>
+          <AiGenerationLoader
+            variant="skills"
+            theme="blue"
+            title="Analyzing your skills gap"
+            stepIntervalMs={900}
+            steps={[
+              "Reading your resume experience & skills…",
+              "Matching against role requirements…",
+              "Identifying matched & missing skills…",
+              "Preparing personalized learning tips…",
+            ]}
+          />
         )}
 
         {/* Results */}
@@ -317,8 +412,16 @@ export default function JobDetails() {
   const resumes = useSelector((s) => s.resume.resumes)
 
   const [selectedResumeId, setSelectedResumeId] = useState("")
+  const [selectedFile, setSelectedFile] = useState(null)
   const [skillsGapVisible, setSkillsGapVisible] = useState(false)
   const [isPreparingResumeFile, setIsPreparingResumeFile] = useState(false)
+
+  useEffect(() => {
+    if (resumes.length > 0 && !selectedResumeId && !selectedFile) {
+      const def = resumes.find(r => r.isDefault) || resumes[0]
+      setSelectedResumeId(String(def.id))
+    }
+  }, [resumes, selectedResumeId, selectedFile])
 
   useEffect(() => {
     dispatch(fetchJobById(id))
@@ -455,17 +558,30 @@ export default function JobDetails() {
             resumes={resumes}
             selectedResumeId={selectedResumeId}
             setSelectedResumeId={setSelectedResumeId}
+            selectedFile={selectedFile}
+            setSelectedFile={setSelectedFile}
             skillsGap={skillsGapVisible ? skillsGap : null}
             isAnalyzing={isPreparingResumeFile || isAnalyzingSkillsGap}
             onAnalyze={async () => {
-              const resume = resumes.find(r => r.id.toString() === selectedResumeId)
-              if (!resume) return
-              const candidateSkills = resume.skills?.map(s => s.skillName).filter(Boolean) ?? []
               const requiredSkills = skills.map(s => s.skillName ?? s.name).filter(Boolean)
               const combinedJd = [job.description, job.requirements].filter(Boolean).join("\n\n")
               dispatch(clearSkillsGap())
               setSkillsGapVisible(true)
               try {
+                if (selectedFile) {
+                  await dispatch(analyzeSkillsGapFromFile({
+                    file: selectedFile,
+                    jobTitle: job.title,
+                    experienceLevel: job.experienceLevel,
+                    jobDescription: combinedJd,
+                    candidateSkills: [],
+                    requiredSkills,
+                  })).unwrap()
+                  return
+                }
+                const resume = resumes.find(r => r.id.toString() === selectedResumeId)
+                if (!resume) return
+                const candidateSkills = resume.skills?.map(s => s.skillName).filter(Boolean) ?? []
                 if (resume.uploadedFileUrl) {
                   setIsPreparingResumeFile(true)
                   const uploadedFile = await fetchUploadedResumeAsFile(resume)

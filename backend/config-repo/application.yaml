@@ -1,7 +1,7 @@
 spring:
   datasource:
-    username: postgres
-    password: Vi12sh@1234
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
   jpa:
     hibernate:
